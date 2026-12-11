@@ -1,267 +1,174 @@
-# 🌟NexusNvim
+# Neovim 配置（嵌入式 C/C++ · CMake · Makefile · 多语言开发）
 
+一套基于 [lazy.nvim](https://github.com/folke/lazy.nvim) 与 Neovim `v0.12` 原生 LSP / Tree-sitter API 打造的个人 Neovim 配置，围绕 **ESP32-P4 / ESP-IDF、ARM 交叉编译、CMake / Presets、Makefile 以及 C/C++ 单文件练习** 进行了深度优化，同时兼顾 Lua、Python、TypeScript / Web、Rust 与 Markdown 日常开发。
 
-![sexImg](https://github.com/NexusXian/githubImg/blob/master/bg/ttk.png)
-![主页面](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim01.png)
-![查找文件](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim02.png)
-![nvim.lazy](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim03.png)
-![侧边栏和大模型助手](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim04.png)
-![lsp报错](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim05.png)
-![ai补全](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim06.png)
-![代码补全](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim07.png)
-![lsp源码介绍](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim08.png)
-![代码运行](https://github.com/NexusXian/githubImg/blob/master/nvim/neovim09.png)
+> 详细工作流指南见 [USAGE.md](./USAGE.md)，完整快捷键总表见 [KEYMAPS.md](./KEYMAPS.md)（在 Neovim 内按 `<Space>?` 或执行 `:Keymaps` 可随时浮窗查阅）。
 
-本配置适用于追求简洁、高效、现代化体验的 Neovim 用户，预配置了包括 LSP、DAP、自动补全、文件管理、终端、注释、Flutter、Go、LiveServer 等插件，支持多语言开发。
+---
 
-## 📦 插件管理工具
+## 核心特性
 
-本配置使用 [lazy.nvim](https://github.com/folke/lazy.nvim) 作为插件管理器，具备启动速度快、模块化结构清晰等优点。
+- **目录直达分屏**：运行 `nvim .` 或 `nvim <目录>` 自动跳过欢迎页，锁定根目录并进入「左侧 30 列 `nvim-tree` 文件树 + 右侧编辑区」布局；默认显示 dotfiles（`.clangd`、`.gitignore` 等）与 Git 状态。
+- **精准的 C/C++ `clangd` 支持**：
+  - `--query-driver` 收紧至明确的工具链白名单（主机 GCC/G++、ARM 裸机 `arm-none-eabi`、嵌入式 Linux `arm-*linux-gnueabihf`、ESP32-P4 `riscv32-esp-elf`），避免无限制通配符与误探测错误。
+  - ESP-IDF 项目自动定位顶层工程根目录（不被组件级 `CMakeLists.txt` 或外层 `.git` 干扰）；独立单文件自动启用 `-std=c23` / `-std=c++23` 回退，有真实编译数据库的项目严格遵循 `compile_commands.json`。
+  - 修复 `cmake-tools.nvim` 切换 Preset / 构建目录时 `compile_commands.json` 软链接不更新的问题，并防止保存 ESP-IDF 的 `CMakeLists.txt` 误触发原生 CMake 重新生成。
+- **统一的项目级构建 / 测试 / 烧录 / 监视工作流（`<Space>R` 分组）**：
+  - 自动识别 **ESP-IDF / CMake / Makefile** 及混合项目，异步执行且使用独立 `cwd`（不改变 Neovim 全局工作目录）。
+  - ESP-IDF 与 Makefile 构建失败时精确解析相对报错路径送入 Quickfix，完整原始日志（含无行号的链接/配置错误）保留于 `:ProjectTaskLog`（`<Space>Rl`），并防止并发旧任务覆盖新任务的 Quickfix。
+  - ESP-IDF 烧录（`<Space>Rf`）与串口监视（`<Space>Rm`）拆分为独立 ToggleTerm 任务，优先继承当前终端环境与 `ESPPORT` / 项目配置，绝不在全局写死串口设备名。
+- **克制流畅的补全与编辑体验**：
+  - `blink.cmp` 补全菜单最多显示 8 行，不预选第一项（未选中时 `<CR>` 正常换行，选中后确认补全，C/C++ 函数不插双份括号）。
+  - 文档浮窗改为 `<C-Space>` 按需开关，保留函数签名浮窗提示；`LuaSnip` 展开后支持 `<Tab>` / `<S-Tab>` 前后跳转占位符。
+  - ToggleTerm 终端使用 `<C-/>`（兼容 Kitty + tmux 的 `<C-_>`）开关，恢复普通模式原生 `<C-t>` 标签栈返回；终端内 `<Esc>` 退出终端模式仅作用于 ToggleTerm，不影响 LazyGit / Ranger / Claude Code。
+- **清晰可控的 LSP 与保存行为**：
+  - 关闭 `mason-lspconfig` v2 默认的全局 `automatic_enable`，显式按需启用并加载自定义配置，避免未配置工具（如 `stylua`、`marksman` 等）意外附加。
+  - 保留上游 `on_attach` 命令（如 `:LspEslintFixAll`、`:LspTypescriptSourceAction`、`:LspClangdSwitchSourceHeader`），为 ESLint 保存自动修复使用独立 augroup 防重复触发，`ts_ls` 关闭格式化避免冲突。
 
-## 🚀 安装步骤
+---
 
-### 1. 克隆配置
+## 环境要求与安装
+
+### 1. 基础环境
+- **Neovim**：推荐 `v0.12+`（最低 `v0.11+`）
+- **终端与字体**：支持 TrueColor 的终端（如 Kitty + tmux + zsh）及任意 Nerd Font（如 `JetBrainsMono Nerd Font Mono`）
+- **常用系统工具**：`git`、`curl`、`ripgrep`（`rg`）、`fd`、`nodejs` / `npm`、`gcc` / `g++`、`cmake` / `ctest`、`make` / `ninja`、`python3`、`lazygit`、`ranger`、`tree-sitter-cli`
+
+Ubuntu / Debian 示例安装：
 
 ```bash
-git clone https://github.com/NexusXian/nvim.git ~/.config/nvim
+sudo apt update
+sudo apt install -y git curl ripgrep fd-find build-essential cmake ninja-build python3 nodejs npm ranger
 ```
 
-### 2. 安装 Neovim 最新版（建议 v0.9+）
-- Arch Linux 用户：
+### 2. 克隆配置并启动
 
 ```bash
-sudo pacman -S neovim
-```
-- macOS 用户（需先安装 Homebrew）：
-```bash
-brew install neovim
-```
+# 如已有旧配置，建议先备份
+mv ~/.config/nvim ~/.config/nvim.bak 2>/dev/null || true
 
-### 3. 安装依赖工具
-```bash
-# Node.js（用于 treesitter、lsp、live-server）
-sudo pacman -S nodejs npm  # Arch
-brew install node           # macOS
+# 克隆本配置
+git clone https://github.com/Qingyin236/nvim.git ~/.config/nvim
 
-# Go（用于 Go 开发环境）
-sudo pacman -S go           # Arch
-brew install go             # macOS
-
-# CMake（适用于 cmake-tools）
-sudo pacman -S cmake        # Arch
-brew install cmake          # macOS
-```
-
-### 4. 启动 Neovim 并自动安装插件
-```bash
+# 首次启动：lazy.nvim 会按 lazy-lock.json 自动安装锁定版本的插件
 nvim
-第一次启动时，lazy.nvim 会自动安装所有插件，并自动运行 :TSUpdate 来安装 Treesitter 解析器。
 ```
 
-
-# 📦 插件介绍与快捷键说明（增强版）
-
----
-
-## 🧩 插件列表
-
-| 插件名 | 功能描述 |
-|--------|-----------|
-| `codecompanion` | AI 编程助手 |
-| `nvim-autopairs` | 自动补全括号、引号等 |
-| `bufferline.nvim` | 多 buffer 标签栏 |
-| `cmake-tools.nvim` | CMake 项目管理支持 |
-| `copilot-cmp` / `copilot.lua` | GitHub Copilot 支持 |
-| `cmp.nvim` | 自动补全框架 |
-| `cmp-nvim-lsp` | 与 LSP 协同的 cmp 源 |
-| `lspkind.nvim` | 自动补全图标美化 |
-| `deus.nvim` | 主题配色方案 |
-| `tcomment.nvim` | 快捷注释 |
-| `nvim-treesitter` | 语法高亮与结构分析 |
-| `competitest.nvim` | Competitive Programming 测试工具 |
-| `nvim-lspconfig` | Neovim 内置 LSP 支持 |
-| `mason.nvim` / `mason-lspconfig.nvim` | LSP/DAP 安装管理器 |
-| `nvim-dap` / `nvim-dap-ui` | 调试器框架和 UI |
-| `dashboard-nvim` | 启动页美化 |
-| `dropbar.nvim` | 顶部代码结构导航栏 |
-| `flutter-tools.nvim` | Flutter 工具链支持 |
-| `go.nvim` | Go 开发支持，包括 LSP、测试等 |
-| `indent-blankline.nvim` | 缩进指示线 |
-| `live-server.nvim` | 实时 HTML 预览 |
-| `lualine.nvim` | 状态栏插件 |
-| `markview.nvim` | Markdown 实时预览 |
-| `nvim-notify` | 通知系统 |
-| `plenary.nvim` | Lua 工具库（依赖项） |
-| `telescope.nvim` | 模糊搜索、文件查找 |
-| `toggleterm.nvim` | 内置终端窗口 |
-| `rainbow-delimiters.nvim` | 彩虹括号显示 |
-| `ranger.nvim` | 文件管理器（Ranger）集成 |
-| `supermaven.nvim` | AI 补全助手（Supermaven） |
-| `vim-surround` | 修改/包裹括号、引号等 |
-| `vim-visual-multi` | 多光标操作 |
-| `vim-which-key` | 显示快捷键提示 |
-| `wilder.nvim` | 增强命令行 |
-| `wildfire.nvim` | 快捷选择语法范围 |
-| `nvim-tree.lua` | 文件浏览器 |
-| `ranger-nvim` | Ranger 文件管理器集成 |
+### 3. 启动后检查
+- `:Lazy`：查看插件安装状态（已通过 `lazy-lock.json` 锁定版本）。
+- `:Mason`：查看或安装 LSP / DAP 工具（如 `clangd`、`lua-language-server`、`codelldb`、`pyright`、`typescript-language-server`、`eslint-lsp` 等）。
+- `:checkhealth`：确认 Neovim、Tree-sitter 与剪贴板状态正常。
 
 ---
 
-## ⌨️ 快捷键说明（按功能分类）
+## 目录结构
 
-### 🚀 基础快捷键（无插件依赖）
+```text
+~/.config/nvim/
+├── init.lua                        # 入口：启用 vim.loader、禁用 netrw、加载核心模块
+├── lazy-lock.json                  # 插件版本锁（54 个插件）
+├── README.md                       # 项目总览说明（本文件）
+├── USAGE.md                        # 详细开发工作流使用指南
+├── KEYMAPS.md                      # 完整快捷键速查表（支持 :Keymaps / <Space>? 浮窗查阅）
+├── templates/                      # CompetiTest 代码模板
+└── lua/
+    ├── config/
+    │   ├── basic.lua               # 编辑器基础选项（相对行号、2 空格缩进、持久化 undo 等）
+    │   ├── lazy.lua                # lazy.nvim 引导、Leader 键与性能优化
+    │   ├── keymaps.lua             # 全局快捷键映射与 :Keymaps 浮窗命令
+    │   ├── project.lua             # ESP-IDF / CMake / Makefile 项目根识别与特征检测
+    │   ├── project_tasks.lua       # 异步构建、测试、Quickfix 解析、日志与 ESP-IDF 烧录/监视
+    │   └── lspconfig/              # 各语言 LSP 配置（clangd / lua_ls / eslint / ts / pyright / rust 等）
+    ├── extra/
+    │   └── copy-light.lua          # 复制文本高亮（vim.hl.on_yank）
+    ├── plugins/                    # 40 个模块化插件配置
+    └── snippets/                   # LuaSnip 自定义代码片段（markdown / todo / go）
+```
 
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| i | `jk` | 插入模式退出（等效 `<Esc>`） | 原生配置 |
-| n | `<C-a>` | 选择全文（ggVG的封装） | 原生配置 |
-| n | `Y` | 当前行复制到系统剪贴板 | 原生配置 |
-| v | `Y` | 选区复制到系统剪贴板 | 原生配置 |
-
-### 🖥️ 终端操作
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<C-/>` | 显示/隐藏浮动终端 | 原生终端 + 自定义逻辑 |
-| t | `<Esc>` | 从终端模式退出到普通模式 | 原生终端 |
-
-### 📂 文件与窗口管理
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<Leader>e` | 打开/关闭文件树 | `nvim-tree.lua` |
-| n | `H` | 切换到上一个 buffer | `bufferline.nvim` |
-| n | `L` | 切换到下一个 buffer | `bufferline.nvim` |
-| n | `<C-h>` | 导航到左侧窗口 | 原生窗口管理 |
-| n | `<C-j>` | 导航到下方窗口 | 原生窗口管理 |
-| n | `<C-k>` | 导航到上方窗口 | 原生窗口管理 |
-| n | `<C-l>` | 导航到右侧窗口 | 原生窗口管理 |
-| n | `<Leader>r` | 打开Ranger文件管理器 | `ranger-nvim` |
-
-### ⚙️ LSP 相关操作
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `gd` | 跳转到定义 | `nvim-lspconfig` |
-| n | `gD` | 跳转到声明 | `nvim-lspconfig` |
-| n | `gt` | 跳转到类型定义 | `nvim-lspconfig` |
-| n | `gi` | 跳转到实现 | `nvim-lspconfig` |
-| n | `gr` | 查找引用 | `nvim-lspconfig` |
-| n | `K` | 悬停文档提示 | `nvim-lspconfig` |
-| n | `<C-k>` | 签名帮助 | `nvim-lspconfig` |
-| n | `<Leader>ca` | 显示Code Action | `nvim-lspconfig` |
-| n | `<Leader>rn` | 重命名符号 | `nvim-lspconfig` |
-| n | `<Leader>cf` | 格式化代码 | `nvim-lspconfig` |
-| n | `<Leader>ai` | 组织导入 | `nvim-lspconfig` |
-
-### 🐛 诊断信息（Diagnostics）
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `[d` | 跳转到上一个诊断 | `nvim-lspconfig` |
-| n | `]d` | 跳转到下一个诊断 | `nvim-lspconfig` |
-| n | `<Leader>dl` | 打开诊断位置列表 | `nvim-lspconfig` |
-| n | `<Leader>dq` | 打开诊断Quickfix列表 | `nvim-lspconfig` |
-| n | `<Leader>df` | 浮动显示诊断信息 | `nvim-lspconfig` |
-
-### 🤖 AI 辅助工具
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<Leader>a` | 打开CodeCompanion AI聊天窗口 | `codecompanion` |
-| i | `<C-Return>` | 应用supermaven代码补全 | `supermaven` |
-| n | `ga` | 应用CodeCompanion代码修改 | `codecompanion` |
-
-
-### 🧪 竞赛编程（Competitive Programming）
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<Leader>cr` | 运行测试用例 | `competitest.nvim` |
-| n | `<Leader>cp` | 接收题目 | `competitest.nvim` |
-
-### 📱 Flutter 开发
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<Leader>fo` | 显示/隐藏Flutter Outline | `flutter-tools.nvim` |
-
-### 🐞 调试器（DAP）操作
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<F5>` | 启动/继续调试 | `nvim-dap` |
-| n | `<F10>` | Step Over（单步跳过） | `nvim-dap` |
-| n | `<F11>` | Step Into（单步进入） | `nvim-dap` |
-| n | `<F12>` | Step Out（单步退出） | `nvim-dap` |
-| n | `<F6>` | 终止调试 | `nvim-dap` |
-| n | `<F9>` | 重启调试 | `nvim-dap` |
-| n | `<Leader>b` | 设置/取消断点 | `nvim-dap` |
-| n | `<Leader>B` | 设置条件断点 | `nvim-dap` |
-| n | `<Leader>lp` | 设置日志断点 | `nvim-dap` |
-| n | `<Leader>cb` | 清除所有断点 | `nvim-dap` |
-| n | `<Leader>du` | 切换调试UI | `nvim-dap-ui` |
-| n | `<Leader>dr` | 打开REPL | `nvim-dap` |
-| n | `<Leader>dl` | 运行上次配置 | `nvim-dap` |
-| n/v | `<Leader>dh` | 悬停查看变量 | `nvim-dap-ui` |
-| n/v | `<Leader>dp` | 预览变量 | `nvim-dap-ui` |
-| n | `<Leader>df` | 查看调用栈 | `nvim-dap-ui` |
-| n | `<Leader>ds` | 查看作用域 | `nvim-dap-ui` |
-
-### 🧭 代码结构导航（Dropbar）
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<Leader>;` | 弹出结构选择（pick） | `dropbar.nvim` |
-| n | `[c` | 跳转到上一个上下文块 | `dropbar.nvim` |
-| n | `]c` | 跳转到下一个上下文块 | `dropbar.nvim` |
-
-### 💬 注释操作
-
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<Leader>cc` | 注释/取消注释当前行 | `tcomment.nvim` |
-| v | `<Leader>cc` | 注释/取消注释选中区域 | `tcomment.nvim` |
-
-### 📜 代码补全与片段
-
-| 模式   | 快捷键       | 说明                                                                 | 插件来源          |
-|--------|--------------|----------------------------------------------------------------------|-------------------|
-| i, s   | `<C-b>`      | 向上滚动补全文档预览 4 行                                            | nvim-cmp          |
-| i, s   | `<C-f>`      | 向下滚动补全文档预览 4 行                                            | nvim-cmp          |
-| i, s   | `<C-Space>`  | 手动触发代码补全菜单                                                 | nvim-cmp          |
-| i, s   | `<C-e>`      | 取消当前补全操作（关闭补全菜单）                                     | nvim-cmp          |
-| i, s   | `<CR>`       | 确认选中的补全项（仅在补全可见且有选中项时生效，否则执行默认回车功能） | nvim-cmp          |
-| i, s   | `<Tab>`      | 1. 补全可见时选中下一个补全项；2. 可展开/跳转 LuaSnip 片段；3. 触发补全 | nvim-cmp、LuaSnip |
-| i, s   | `<S-Tab>`    | 1. 补全可见时选中上一个补全项；2. 可回退 LuaSnip 片段跳转             | nvim-cmp、LuaSnip |
 ---
 
-### 其他
+## 主要开发工作流速览
 
-| 模式 | 快捷键 | 说明 | 插件来源 |
-|------|--------|------|----------|
-| n | `<Leader>lg` | 打开lazygit | `lazygit.nvim` |
+### ESP32-P4 / ESP-IDF 项目
+1. 先在启动 Neovim 的终端中加载 ESP-IDF 环境（例如 `source ~/toolchains/esp-idf-v5.5.4/export.sh`），再打开工程目录。
+2. 执行 `idf.py set-target esp32p4` 或 `<Space>Rb` 构建后，会在 `build/compile_commands.json` 生成编译数据库。
+3. 若标准 `clangd` 对 ESP32-P4 私有 `-march` 扩展报错，建议在项目根目录添加 `.clangd`：
+   ```yaml
+   CompileFlags:
+     CompilationDatabase: build
+     Remove:
+       - -march=*
+       - -fno-shrink-wrap
+       - -fstrict-volatile-bitfields
+       - -fno-tree-switch-conversion
+     Add:
+       - -march=rv32imafc_zicsr_zifencei
+   ```
+4. 使用 `<Space>Rb` 构建、`<Space>Rf` 烧录、`<Space>Rm` 串口监视、`<Space>Rl` 查看完整日志、`:ProjectSelectPort` 切换串口。
 
+### CMake / CMake Presets 项目
+- 使用 `:CMakeSelectConfigurePreset` / `:CMakeSelectBuildPreset` / `:CMakeSelectTestPreset` 选择 Preset，`:CMakeGenerate` 自动软链当前构建目录的 `compile_commands.json` 到根目录。
+- `<Space>Rb` 复用 `cmake-tools` 与 Quickfix executor 构建；`<Space>Rt` 自动运行与当前 Preset / 构建目录匹配的 `ctest`。
 
-## 📝 补充说明
+### Makefile 项目与单文件练习
+- Makefile 项目：`<Space>Rb` 异步执行 `make`，`<Space>Rt` 自动检测并运行 `make test` / `make check`；相对路径报错按 `make` 工作目录精确解析到 Quickfix。
+- 单文件练习：无编译数据库的独立 C / C++ 文件自动按 C23 / C++23 解析，按 `<Space>rc` 在浮动终端编译并运行（兼容含空格和中文的路径）。
 
-1. **模式说明**：
-   - `n`：普通模式（Normal mode）
-   - `i`：插入模式（Insert mode）
-   - `v`：可视模式（Visual mode）
-   - `t`：终端模式（Terminal mode）
+更多混合项目处理、Quickfix 与 Location List 分工及排查细节请参见 [USAGE.md](./USAGE.md)。
 
-2. **快捷键符号说明**：
-   - `<Leader>`：默认通常为空格（可自定义）
-   - `<C-x>`：Ctrl + x（如`<C-a>`表示Ctrl + a）
-   - `<Fx>`：功能键（如`<F5>`表示F5键）
+---
 
-3. **推荐配置**：
-   - 因为使用了liveserver插件，如果安装失败，请手动安装`live-server`：`npm install -g live-server`
-   - 设置国内npm镜像加速安装：`npm config set registry https://registry.npmmirror.com`
-   - 如果使用`go.nvim`，请确保安装了Go语言环境，并设置了GOPATH和GOROOT环境变量。
+## 核心插件清单
 
-4. **冲突提示**：
-   - LSP相关的`<C-k>`与窗口导航的`<C-k>`存在冲突，实际使用时以后加载的配置为准
-   - 建议通过`vim-which-key`查看当前生效的快捷键（通常按`<Leader>`后等待片刻会显示提示）
+| 分类 | 插件 | 说明 |
+|---|---|---|
+| 插件管理与主题 | `lazy.nvim`、`tsumugi.nvim`、`dashboard-nvim` | 插件懒加载、主配色与启动欢迎页 |
+| 界面与导航 | `lualine.nvim`、`bufferline.nvim`、`dropbar.nvim`、`indent-blankline.nvim`、`colorful-winsep.nvim`、`NeoZoom.lua`、`nvim-notify`、`which-key.nvim`、`wilder.nvim`、`rainbow-delimiters.nvim` | 状态栏、标签栏、面包屑导航、缩进线、窗口缩放、通知与命令行增强 |
+| 文件与搜索 | `nvim-tree.lua`、`telescope.nvim`、`ranger.nvim` | 左侧文件树、模糊搜索与 Ranger 文件管理 |
+| 语法与补全 | `nvim-treesitter`（`main` 分支）、`blink.cmp`、`LuaSnip`、`friendly-snippets`、`nvim-autopairs`、`nvim-ts-autotag` | 原生 Tree-sitter 高亮/缩进、8 行补全菜单、片段跳转、自动括号与标签 |
+| LSP 与调试 | `nvim-lspconfig`、`mason.nvim`、`mason-lspconfig.nvim`、`lspkind.nvim`、`nvim-dap`、`nvim-dap-ui`、`nvim-dap-virtual-text`、`mason-nvim-dap.nvim` | 多语言 LSP（默认显式启用 `clangd`/`lua_ls`/`pyright`/`ts_ls`/`eslint`/`html`/`cssls`/`rust_analyzer`）与 `codelldb` 调试 |
+| 构建与终端 | `cmake-tools.nvim`、`toggleterm.nvim`、`lazygit.nvim` | CMake 管理、内置终端、单文件运行与 Git 界面 |
+| 编辑增强 | `tcomment_vim`、`vim-surround`、`wildfire.vim`、`vim-visual-multi` | 快捷注释、成对包裹、智能扩选与多光标 |
+| AI 与扩展工具 | `codecompanion.nvim`、`claude-code.nvim`、`supermaven-nvim`、`kd_translate.nvim`、`markdown-preview.nvim`、`vim-dadbod`（含 UI/补全）、`competitest.nvim`、`flutter-tools.nvim`、`live-server.nvim` | AI 聊天/补全、翻译、Markdown 预览、数据库、竞赛编程与前端工具（`go.nvim` 默认禁用） |
 
+---
+
+## 高频快捷键速览
+
+> `<Leader>` 为空格（`<Space>`），`<LocalLeader>` 为 `\`。完整键位请查看 [KEYMAPS.md](./KEYMAPS.md) 或按 `<Space>?`。
+
+| 分类 | 快捷键 | 模式 | 说明 |
+|---|---|---|---|
+| 基础与编辑 | `jk` / `<C-a>` / `Y` | `i` / `n` / `n,v` | 退出插入模式 / 全选 / 复制到系统剪贴板 |
+| 注释与多光标 | `<Space>cc` / `gcb` / `<C-n>` | `n,v` / `n` / `n` | 行注释切换 / 块注释 / 启动多光标 |
+| 文件与窗口 | `<Space>e` / `<Space>r` / `H` / `L` | `n` | 开关文件树 / Ranger / 切换上一/下一个 Buffer |
+| 分屏与缩放 | `<C-h/j/k/l>` / `<M-方向键>` / `<Space>z` | `n` | 切分屏 / 调窗口尺寸 / NeoZoom 放大还原 |
+| 模糊搜索 | `<Space>ff` / `<Space>fg` / `<Space>fb` / `<Space>fd` | `n` | 找文件 / 全局内容搜索 / 缓冲区 / 诊断 |
+| LSP 导航 | `gd` / `gr` / `K` / `<C-t>` / `<Space>ca` / `<Space>rn` / `<Space>cf` | `n` | 定义 / 引用 / 悬停 / 原生标签返回 / Code Action / 重命名 / 格式化 |
+| 诊断与 Quickfix | `[d` `]d` / `<Space>cd` / `<Space>xl` / `<Space>xq` / `[q` `]q` | `n` | 跳诊断 / 行诊断浮窗 / Location List（不覆盖 QF）/ Quickfix List / 浏览 QF |
+| 补全与片段 | `<C-Space>` / `<Tab>` `<S-Tab>` / `<C-n>` `<C-p>` / `<CR>` | `i` / `i,s` | 触发或切换文档 / 选候选与跳占位符 / 选候选 / 确认或换行 |
+| 项目工作流 | `<Space>Rb` / `<Space>Rt` / `<Space>Rf` / `<Space>Rm` / `<Space>Rl` | `n` | 项目构建 / 运行测试 / ESP-IDF 烧录 / 串口监视 / 查看完整日志 |
+| 终端与单文件 | `<C-/>`（或 `<C-_>`）/ `<Esc>` / `<Space>rc` | `n,t` / `t` / `n` | 开关底部终端 / ToggleTerm 退回普通模式 / 编译运行当前单文件 |
+| 调试器（DAP） | `<F5>` / `<F10>` `<F11>` `<F12>` / `<Space>b` / `<Space>du` | `n` | 启动继续 / 单步调试 / 断点 / 开关 DAP UI |
+| Git / AI / 帮助 | `<Space>lg` / `<Space>a` / `<Space>cl` / `<Space>?` | `n` | LazyGit / CodeCompanion / Claude Code / 打开快捷键清单浮窗 |
+
+---
+
+## 环境变量与自定义扩展
+
+- **AI 助手 API Key**（按需在 `~/.zshrc` 或 `~/.bashrc` 中配置，仓库不包含任何密钥）：
+  - `DEEPSEEK_API_ALIYUN`（CodeCompanion 默认的 `aliyun_deepseek` / `aliyun_qwen` / `aliyun_zhipu`）
+  - `DEEPSEEK_API_KEY`（`deepseek`）
+  - `DEEPSEEK_API_KEY_S`（`siliconflow_r1` / `siliconflow_v3`）
+- **ESP-IDF 环境变量**：
+  - `IDF_PATH` 与 `PATH`：启动 Neovim 前先加载对应 ESP-IDF 的 `export.sh`。
+  - `ESPPORT`：可选，指定默认烧录/监视串口（如 `/dev/ttyACM0`）；未设置时会在触发烧录或监视时交互选择。
+- **扩展交叉编译工具链**：在 [lua/config/lspconfig/clangd.lua](./lua/config/lspconfig/clangd.lua) 的 `query_drivers` 列表中按实际路径补充（例如后续使用 ESP32 / ESP32-S3 的 `xtensa-esp-elf-gcc`）。
+- **启用其他 LSP**：在 [lua/plugins/lsp.lua](./lua/plugins/lsp.lua) 中按需 `require` 对应的 `lua/config/lspconfig/*.lua` 即可。
+
+---
+
+## 致谢与衍生说明
+
+- 初始配置结构与 `tsumugi` 主题源自 [NexusXian/nvim](https://github.com/NexusXian/nvim)，在此基础上针对嵌入式 C/C++、ESP-IDF、CMake / Makefile 项目工作流、Neovim 0.12 原生 LSP / Tree-sitter API 与按键补全体验进行了全面改造与定制。
+- 详细使用说明：[USAGE.md](./USAGE.md) ｜ 完整快捷键清单：[KEYMAPS.md](./KEYMAPS.md)
