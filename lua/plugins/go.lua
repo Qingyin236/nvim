@@ -1,5 +1,6 @@
 return {
   "ray-x/go.nvim",
+  enabled = false, -- 暂不使用 Go 开发，禁用以避免缺少 go 工具链时 build 报错
   dependencies = {
     "ray-x/guihua.lua", -- 浮窗依赖，必须
     "neovim/nvim-lspconfig",

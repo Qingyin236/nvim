@@ -1,7 +1,5 @@
 -- Shortcut functions
 local map = vim.keymap.set
-local opts = { noremap = true, silent = true }
-local api = require("dropbar.api")
 
 -- Map 'jk' to Esc in insert mode
 map('i', 'jk', '<Esc>', { noremap = true, silent = true, desc = "Exit insert mode" })
@@ -40,23 +38,33 @@ map("n", "gi", "<cmd>lua vim.lsp.buf.implementation()<CR>", { desc = "Goto Imple
 map("n", "gr", "<cmd>lua vim.lsp.buf.references()<CR>", { desc = "Find References" })
 
 -- Code hints and information
-map("n", "K", "<cmd>lua vim.lsp.buf.hover()<CR>", { desc = "Hover Documentation" })
-map("n", "<C-k>", "<cmd>lua vim.lsp.buf.signature_help()<CR>", { desc = "Signature Documentation" })
- 
--- Code actions
-map("n", "<leader>ca", "<cmd>lua vim.lsp.buf.code_action()<CR>", { desc = "Code Action" })
-map("n", "<leader>rn", "<cmd>lua vim.lsp.buf.rename()<CR>", { desc = "Rename Symbol" })
-map("n", "<leader>cf", "<cmd>lua vim.lsp.buf.format({async = true})<CR>", { desc = "Format Code" })
-map("n", "<leader>ai",
-  "<cmd>lua vim.lsp.buf.code_action({ context = { only = { 'source.organizeImports' } }, apply = true })<CR>",
-  { desc = "Organize Imports" })
+map("n", "K", function() vim.lsp.buf.hover() end, { desc = "Hover Documentation" })
+-- 避免与 <C-k> 向上切窗口冲突，将函数签名帮助改绑到 gK 和 <leader>cs
+map("n", "gK", function() vim.lsp.buf.signature_help() end, { desc = "Signature Documentation" })
+map("n", "<leader>cs", function() vim.lsp.buf.signature_help() end, { desc = "LSP Signature Help" })
 
--- Diagnostic errors
-map("n", "[d", "<cmd>lua vim.diagnostic.goto_prev()<CR>", { desc = "Previous Diagnostic" })
-map("n", "]d", "<cmd>lua vim.diagnostic.goto_next()<CR>", { desc = "Next Diagnostic" })
-map("n", "<leader>dl", "<cmd>lua vim.diagnostic.setloclist()<CR>", { desc = "Open Diagnostics Location List" })
-map("n", "<leader>dq", "<cmd>lua vim.diagnostic.setqflist()<CR>", { desc = "Open Diagnostics Quickfix List" })
-map("n", "<leader>df", "<cmd>lua vim.diagnostic.open_float()<CR>", { desc = "Open Floating Diagnostic" })
+-- Code actions
+map("n", "<leader>ca", function() vim.lsp.buf.code_action() end, { desc = "Code Action" })
+map("n", "<leader>rn", function() vim.lsp.buf.rename() end, { desc = "Rename Symbol" })
+map("n", "<leader>cf", function() vim.lsp.buf.format({ async = true }) end, { desc = "Format Code" })
+map("n", "<leader>ai", function()
+  vim.lsp.buf.code_action({ context = { only = { "source.organizeImports" } }, apply = true })
+end, { desc = "Organize Imports" })
+
+-- Diagnostic errors（使用 Neovim 0.12 新 API，避免与 DAP 的 <leader>dl/<leader>df 冲突）
+map("n", "[d", function() vim.diagnostic.jump({ count = -1, float = true }) end, { desc = "Previous Diagnostic" })
+map("n", "]d", function() vim.diagnostic.jump({ count = 1, float = true }) end, { desc = "Next Diagnostic" })
+map("n", "<leader>cd", function() vim.diagnostic.open_float() end, { desc = "Line Diagnostics (Float)" })
+map("n", "<leader>xl", function() vim.diagnostic.setloclist() end, { desc = "Diagnostics Location List" })
+map("n", "<leader>xq", function() vim.diagnostic.setqflist() end, { desc = "Diagnostics Quickfix List (Replaces QF)" })
+
+-- 项目级构建、测试、ESP-IDF 烧录与串口监视（独立 <leader>R 分组）
+require("config.project_tasks").setup_commands()
+map("n", "<leader>Rb", function() require("config.project_tasks").build() end, { desc = "Project: Build (ESP-IDF/CMake/Make)" })
+map("n", "<leader>Rt", function() require("config.project_tasks").test() end, { desc = "Project: Run Tests (CTest/Make)" })
+map("n", "<leader>Rf", function() require("config.project_tasks").flash() end, { desc = "ESP-IDF: Flash" })
+map("n", "<leader>Rm", function() require("config.project_tasks").monitor() end, { desc = "ESP-IDF: Serial Monitor" })
+map("n", "<leader>Rl", function() require("config.project_tasks").show_log() end, { desc = "Project: Show Build/Test Log" })
 
 -- AI coding assistant
 map("n", "<leader>a", "<cmd>CodeCompanionChat<CR>", { desc = "Open Code Companion Chat" })
@@ -112,8 +120,10 @@ map("n", "<leader>cb", function() require("dap").clear_breakpoints() end,
   { desc = "DAP: Clear all breakpoints" })
 
 -- Debugging UI
-map("n", "<leader>du", function() require("dapui").toggle() end,
-  { desc = "DAP: Toggle debugging UI" })
+map("n", "<leader>du", function()
+  require("dap")
+  require("dapui").toggle()
+end, { desc = "DAP: Toggle debugging UI" })
 map("n", "<leader>dr", function() require("dap").repl.open() end,
   { desc = "DAP: Open REPL" })
 map("n", "<leader>dl", function() require("dap").run_last() end,
@@ -133,10 +143,10 @@ map("n", "<leader>ds", function()
   widgets.centered_float(widgets.scopes)
 end, { desc = "DAP: View scopes" })
 
--- Dropbar navigation
-map('n', '<Leader>;', api.pick, { desc = "Dropbar: Pick element" })
-map('n', '[c', api.goto_context_start, { desc = "Dropbar: Go to context start" })
-map('n', ']c', api.select_next_context, { desc = "Dropbar: Select next context" })
+-- Dropbar navigation（惰性 require，避免启动时强制加载 dropbar）
+map('n', '<Leader>;', function() require("dropbar.api").pick() end, { desc = "Dropbar: Pick element" })
+map('n', '[c', function() require("dropbar.api").goto_context_start() end, { desc = "Dropbar: Go to context start" })
+map('n', ']c', function() require("dropbar.api").select_next_context() end, { desc = "Dropbar: Select next context" })
 
 -- 普通模式：<leader>cc 注释当前行，<leader>cu 取消注释
 map('n', '<leader>cc', ':TComment<CR>', { desc = '取消/注释当前行' })
@@ -161,8 +171,9 @@ map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = '搜索帮助文
 map('n', '<leader>fm', '<cmd>Telescope marks<cr>', { desc = '搜索标记' })
 map('n', '<leader>fd', '<cmd>Telescope diagnostics<cr>', { desc = '搜索诊断信息' })
 map('n', '<leader>fc', '<cmd>Telescope commands<cr>', { desc = '搜索命令' })
--- internal terminal
-map("n", "<C-/>", ":ToggleTerm<CR>")
+-- internal terminal（同时兼容 Kitty / tmux 发送的 <C-/> 与 <C-_>，不占用原生 <C-t>）
+map("n", "<C-/>", "<cmd>ToggleTerm<CR>", { desc = "Toggle Terminal" })
+map("n", "<C-_>", "<cmd>ToggleTerm<CR>", { desc = "Toggle Terminal" })
 -- resize the windows size
 map("n", "<M-Up>", "<C-w>+", { noremap = true, silent = true, desc = "Increase window height" })
 map("n", "<M-Down>", "<C-w>-", { noremap = true, silent = true, desc = "Decrease window height" })
@@ -180,6 +191,68 @@ map('n', '<leader>gmt', '<cmd>GoModTidy<CR>', { desc = 'Tidy go.mod' })
 --markdown
 map('n', '<leader>mk', '<cmd>MarkdownPreview<CR>', { desc = 'preview markdown in browser' })
 map('n', '<leader>mks', '<cmd>MarkdownPreviewStop<CR>', { desc = 'stop preview markdown' })
+
+-- 快捷键速查清单浮窗（:Keymaps 或 <Space>?）
+local keymaps_win = nil
+local function open_keymaps_cheatsheet()
+  if keymaps_win and vim.api.nvim_win_is_valid(keymaps_win) then
+    vim.api.nvim_win_close(keymaps_win, true)
+    keymaps_win = nil
+    return
+  end
+
+  local doc_path = vim.fn.stdpath("config") .. "/KEYMAPS.md"
+  if vim.fn.filereadable(doc_path) ~= 1 then
+    vim.notify("未找到快捷键清单文件: " .. doc_path, vim.log.levels.WARN)
+    return
+  end
+
+  local lines = vim.fn.readfile(doc_path)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].filetype = "markdown"
+  vim.bo[buf].bufhidden = "wipe"
+  vim.bo[buf].modifiable = false
+
+  local width = math.min(math.floor(vim.o.columns * 0.84), 110)
+  local height = math.floor(vim.o.lines * 0.82)
+  local row = math.floor((vim.o.lines - height) / 2 - 1)
+  local col = math.floor((vim.o.columns - width) / 2)
+
+  keymaps_win = vim.api.nvim_open_win(buf, true, {
+    relative = "editor",
+    width = width,
+    height = height,
+    row = math.max(row, 0),
+    col = math.max(col, 0),
+    style = "minimal",
+    border = "rounded",
+    title = "  Keymaps (q/Esc 关闭 · / 搜索 · e 编辑) ",
+    title_pos = "center",
+  })
+
+  vim.wo[keymaps_win].wrap = true
+  vim.wo[keymaps_win].cursorline = true
+
+  local close = function()
+    if keymaps_win and vim.api.nvim_win_is_valid(keymaps_win) then
+      vim.api.nvim_win_close(keymaps_win, true)
+    end
+    keymaps_win = nil
+  end
+
+  vim.keymap.set("n", "q", close, { buffer = buf, silent = true, nowait = true })
+  vim.keymap.set("n", "<Esc>", close, { buffer = buf, silent = true, nowait = true })
+  vim.keymap.set("n", "e", function()
+    close()
+    vim.cmd.edit(vim.fn.fnameescape(doc_path))
+  end, { buffer = buf, silent = true, nowait = true })
+end
+
+vim.api.nvim_create_user_command("Keymaps", open_keymaps_cheatsheet, {
+  desc = "Open Neovim keymaps cheatsheet",
+})
+map("n", "<leader>?", open_keymaps_cheatsheet, { desc = "Show Keymaps Cheatsheet" })
 
 
 

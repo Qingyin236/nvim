@@ -1,0 +1,14 @@
+# Local config backups
+.backup-*/
+
+# Database connections / credentials saved by vim-dadbod-ui
+db_ui/
+
+# Editor / OS / tooling temporary files
+*.swp
+*.swo
+*~
+.DS_Store
+.cache/
+.luarc.json
+plugin/packer_compiled.lua

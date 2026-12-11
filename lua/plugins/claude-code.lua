@@ -1,5 +1,10 @@
 return {
   "greggh/claude-code.nvim",
+  cmd = { "ClaudeCode", "ClaudeCodeContinue", "ClaudeCodeResume", "ClaudeCodeVerbose" },
+  keys = {
+    { "<leader>cl", "<cmd>ClaudeCode<CR>", desc = "Toggle Claude Code" },
+    { "<C-,>", "<cmd>ClaudeCode<CR>", desc = "Toggle Claude Code" },
+  },
   dependencies = {
     "nvim-lua/plenary.nvim", -- Required for git operations
   },

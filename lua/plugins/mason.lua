@@ -1,5 +1,6 @@
 return {
   'williamboman/mason.nvim',
+  cmd = { 'Mason', 'MasonInstall', 'MasonUpdate', 'MasonUninstall', 'MasonLog' },
   build = ':MasonUpdate',
   opts = {
     ensure_installed = {
@@ -10,9 +11,8 @@ return {
       'c3-lsp',
       'clangd',
       'pyright',
-      "zls",
+      'zls',
       'typescript-language-server',
-      'vetur-vls vuels',
     },
   },
   config = function(_, opts)

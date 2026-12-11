@@ -1,7 +1,6 @@
 local lsp_common = require('config.lspconfig.init')  -- 保留通用配置引用
 
 vim.lsp.config('rust_analyzer', {
-  on_attach = lsp_common.on_attach,  -- 复用通用 on_attach（如快捷键、格式化）
   capabilities = lsp_common.capabilities,  -- 复用通用补全能力
   settings = {
     ["rust-analyzer"] = {

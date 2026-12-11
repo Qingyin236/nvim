@@ -1,5 +1,6 @@
 return {
   'nvim-lualine/lualine.nvim',
+  event = 'VeryLazy',
   dependencies = { 'nvim-tree/nvim-web-devicons' },
   config = function()
     -- 显示当前激活的 LSP 服务器（使用新 API 避免弃用警告）
@@ -25,9 +26,9 @@ return {
         disabled_filetypes = {},
         globalstatus = true,  -- 启用全局状态栏（推荐）
         refresh = {
-          statusline = 100,
-          tabline = 100,
-          winbar = 100,
+          statusline = 1000,
+          tabline = 1000,
+          winbar = 1000,
         }
       },
       sections = {

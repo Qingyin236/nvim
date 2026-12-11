@@ -1,10 +1,10 @@
 return {
   'saghen/blink.cmp',
-  build = 'cargo build --release',
-  version = 'v0.*', -- 使用稳定的 v0 版本
+  event = { 'InsertEnter', 'CmdlineEnter' },
+  version = 'v0.*', -- 使用预编译二进制，避免无 cargo 时 build 失败
   dependencies = {
     'rafamadriz/friendly-snippets',
-    -- 如果你需要更好的图标支持，可以添加这个（可选）
+    'L3MON4D3/LuaSnip',
     'onsails/lspkind.nvim',
   },
 
@@ -17,12 +17,14 @@ return {
     fuzzy = { implementation = "prefer_rust" },
     keymap = {
       preset = 'none', -- 禁用预设，完全自定义以避免回车没反应
+      -- 复用 <C-Space> 手动触发补全或按需打开/关闭文档浮窗
       ['<C-space>'] = { 'show', 'show_documentation', 'hide_documentation' },
       ['<C-e>'] = { 'hide' },
-      ['<CR>'] = { 'accept', 'fallback' }, -- 回车确认补全
+      ['<CR>'] = { 'accept', 'fallback' }, -- 选中候选时确认，未选中时正常换行
 
-      ['<Tab>'] = { 'select_next', 'fallback' },
-      ['<S-Tab>'] = { 'select_prev', 'fallback' },
+      -- 补全菜单开启时上下切换候选；LuaSnip 片段展开后跳转占位符
+      ['<Tab>'] = { 'select_next', 'snippet_forward', 'fallback' },
+      ['<S-Tab>'] = { 'select_prev', 'snippet_backward', 'fallback' },
 
       ['<C-p>'] = { 'select_prev', 'fallback' },
       ['<C-n>'] = { 'select_next', 'fallback' },
@@ -31,29 +33,28 @@ return {
       ['<C-f>'] = { 'scroll_documentation_down', 'fallback' },
     },
 
-
-
     -- -------------------------
     -- 2. 补全列表美化 (UI)
     -- -------------------------
     completion = {
-      -- 自动显示文档说明
+      -- 文档改为按需打开（<C-Space> 切换），减少补全时的遮挡
       documentation = {
-        auto_show = true,
+        auto_show = false,
         auto_show_delay_ms = 200,
         window = { border = 'rounded' }
       },
 
-      -- 列表显示设置
+      -- 列表显示设置：不预选，确保未选候选时 <CR> 正常换行
       list = {
         selection = {
-          preselect = false,  -- 默认选中第一项，解决回车没反应的问题
-          auto_insert = false-- 输入时自动预览
+          preselect = false,
+          auto_insert = false,
         }
       },
 
-      -- 菜单外观
+      -- 菜单外观：最多显示 8 行候选
       menu = {
+        max_height = 8,
         border = 'rounded',
         winblend = 0,
         draw = {
@@ -74,7 +75,7 @@ return {
         }
       },
 
-      -- 确认补全时自动添加括号
+      -- 确认补全时自动添加括号（由 textEdit 写入，不会触发 nvim-autopairs 重复插括号）
       accept = {
         auto_brackets = { enabled = true },
       },
@@ -94,9 +95,12 @@ return {
       nerd_font_variant = 'mono',
     },
 
+    -- 接入 LuaSnip，使 lua/snippets/ 下的自定义片段生效
+    snippets = { preset = 'luasnip' },
+
     -- 补全来源列表
     sources = {
-      default = { 'lsp', 'path', 'snippets', 'buffer'},
+      default = { 'lsp', 'path', 'snippets', 'buffer' },
     },
   },
 

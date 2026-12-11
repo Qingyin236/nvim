@@ -1,7 +1,7 @@
 return {
   {
     "barrett-ruth/live-server.nvim",
-    build = "npm install -g live-server", -- 确保自动全局安装 live-server
+    -- 如需使用，请手动执行：sudo npm install -g live-server
     cmd = { "LiveServerStart", "LiveServerStop" },
     config = true,
   },

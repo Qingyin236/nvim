@@ -1,12 +1,13 @@
 return {
-    "SilverofLight/kd_translate.nvim",
-    config = function ()
-        require("kd").setup({
-            window = {
-                -- your window config here
-            }
-        })
-    end,
-    vim.keymap.set("n", "<leader>t", ":TranslateNormal<CR>"),
-    vim.keymap.set("v", "<leader>t", ":TranslateVisual<CR>")
+  "SilverofLight/kd_translate.nvim",
+  cmd = { "TranslateNormal", "TranslateVisual" },
+  keys = {
+    { "<leader>t", "<cmd>TranslateNormal<CR>", mode = "n", desc = "Translate Word" },
+    { "<leader>t", ":TranslateVisual<CR>", mode = "v", desc = "Translate Selection" },
+  },
+  config = function()
+    require("kd").setup({
+      window = {},
+    })
+  end,
 }

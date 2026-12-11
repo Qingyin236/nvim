@@ -1,15 +1,13 @@
 return {
   {
     "tpope/vim-dadbod",
+    cmd = { "DB", "DBUI", "DBUIToggle", "DBUIAddConnection", "DBUIFindBuffer" },
     dependencies = {
       "kristijanhusak/vim-dadbod-ui",
       "kristijanhusak/vim-dadbod-completion",
     },
-    opts = {
-      db_competion_shortcut = [[<C-p>]],
-    },
-    config = function()
-      -- UI 配置
+    init = function()
+      -- UI 配置（在插件加载前设置全局变量）
       vim.g.db_ui_save_location = vim.fn.stdpath("config") .. "/db_ui"
       vim.g.db_ui_show_help = 0
       vim.g.db_ui_win_width = 35

@@ -2,6 +2,8 @@ return {
 	-- 调试核心插件
 	{
 		"mfussenegger/nvim-dap",
+		lazy = true,
+		cmd = { "DapContinue", "DapToggleBreakpoint", "DapTerminate" },
 		dependencies = {
 			-- 修复 nvim-dap-ui 依赖问题
 			"nvim-neotest/nvim-nio",
@@ -66,7 +68,7 @@ return {
 					ensure_installed = {
 						"codelldb", -- C/C++/Rust
 						"dart-debug-adapter", -- Dart
-						"delve", -- Go
+						-- "delve", -- Go（暂不使用 Go 开发，取消自动安装）
 					},
 					automatic_installation = true,
 					handlers = {},
@@ -127,31 +129,31 @@ return {
 				},
 			}
 
-			-- Go (delve)
-			dap.adapters.go = {
-				type = "server",
-				port = "${port}",
-				executable = {
-					command = "dlv",
-					args = { "dap", "-l", "127.0.0.1:${port}" },
-				},
-			}
-
-			dap.configurations.go = {
-				{
-					type = "go",
-					name = "Debug",
-					request = "launch",
-					program = "${file}",
-				},
-				{
-					type = "go",
-					name = "Debug test",
-					request = "launch",
-					mode = "test",
-					program = "${file}",
-				},
-			}
+			-- Go (delve)（暂不使用 Go 开发，已注释禁用）
+			-- dap.adapters.go = {
+			-- 	type = "server",
+			-- 	port = "${port}",
+			-- 	executable = {
+			-- 		command = "dlv",
+			-- 		args = { "dap", "-l", "127.0.0.1:${port}" },
+			-- 	},
+			-- }
+			--
+			-- dap.configurations.go = {
+			-- 	{
+			-- 		type = "go",
+			-- 		name = "Debug",
+			-- 		request = "launch",
+			-- 		program = "${file}",
+			-- 	},
+			-- 	{
+			-- 		type = "go",
+			-- 		name = "Debug test",
+			-- 		request = "launch",
+			-- 		mode = "test",
+			-- 		program = "${file}",
+			-- 	},
+			-- }
 		end,
 	},
 }

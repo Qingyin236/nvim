@@ -1,6 +1,8 @@
 return {
   "Bekaboo/dropbar.nvim",
+  event = { "BufReadPost", "BufNewFile" },
   config = function()
+    local api = require("dropbar.api")
 
     local confirm = function()
       local menu = api.get_current_dropbar_menu()

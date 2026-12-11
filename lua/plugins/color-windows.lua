@@ -6,8 +6,12 @@ return {
   },
   {
     "nyngwang/NeoZoom.lua",
+    cmd = "NeoZoomToggle",
+    keys = {
+      -- 改绑到 <leader>z，释放 <leader>f 给 Telescope (<leader>ff / <leader>fg 等)
+      { "<leader>z", "<cmd>NeoZoomToggle<CR>", desc = "Toggle Window Zoom" },
+    },
     config = function()
-      vim.keymap.set('n', '<leader>f', ':NeoZoomToggle<CR>', { silent = true, nowait = true })
       require('neo-zoom').setup {
         popup = { enabled = true }, -- this is the default.
         -- NOTE: Add popup-effect (replace the window on-zoom with a `[No Name]`).

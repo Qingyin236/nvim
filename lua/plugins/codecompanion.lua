@@ -1,5 +1,9 @@
 return {
   "olimorris/codecompanion.nvim",
+  cmd = { "CodeCompanion", "CodeCompanionChat", "CodeCompanionActions", "CodeCompanionCmd" },
+  keys = {
+    { "<leader>a", "<cmd>CodeCompanionChat<CR>", desc = "Open Code Companion Chat" },
+  },
   dependencies = {
     "nvim-lua/plenary.nvim",
     "nvim-treesitter/nvim-treesitter",
@@ -121,9 +125,8 @@ return {
               },
             })
           end,
-        }
-      },
-          aliyun_zhipu= function()
+
+          aliyun_zhipu = function()
             return require("codecompanion.adapters").extend("openai_compatible", {
               name = "aliyun_zhipu",
               env = {
@@ -139,6 +142,8 @@ return {
               },
             })
           end,
+        },
+      },
 
       strategies = {
         chat = { adapter = "aliyun_deepseek" },

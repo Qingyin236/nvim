@@ -1,104 +1,147 @@
 return {
   {
     "akinsho/toggleterm.nvim",
-    version = "*", -- 或指定版本号，例如 "v2.*"
+    version = "*",
+    cmd = { "ToggleTerm", "TermExec" },
+    keys = {
+      { "<C-/>", "<cmd>ToggleTerm<CR>", desc = "Toggle Terminal" },
+      { "<C-_>", "<cmd>ToggleTerm<CR>", desc = "Toggle Terminal" },
+      { "<leader>rc", desc = "Run Current File" },
+    },
     config = function()
       local Terminal = require("toggleterm.terminal").Terminal
 
       require("toggleterm").setup({
-        size = 7,                -- 终端窗口的默认大小
-        open_mapping = [[<ctrl>-t]], -- 打开/关闭终端的快捷键
-        hide_numbers = true,      -- 隐藏行号
+        size = 12,
+        -- 不占用普通模式原生 <C-t>（标签栈返回），终端开关统一由 <C-/> 与 <C-_> 负责
+        open_mapping = nil,
+        insert_mappings = false,
+        terminal_mappings = false,
+        hide_numbers = true,
         shade_filetypes = {},
-        shade_terminals = true,   -- 为终端启用背景阴影
-        shading_factor = 2,       -- 阴影强度（1-3）
-        start_in_insert = true,   -- 打开终端时进入插入模式
-        persist_size = true,      -- 记住终端大小
-        direction = "horizontal",      -- 终端方向，可选 'vertical', 'horizontal', 'tab', 'float'
+        shade_terminals = true,
+        shading_factor = 2,
+        start_in_insert = true,
+        persist_size = true,
+        direction = "horizontal",
         float_opts = {
-          border = "curved",      -- 边框样式，可选 'single', 'double', 'shadow', 'curved'
-          winblend = 3,           -- 透明度（0 不透明，100 全透明）
+          border = "curved",
+          winblend = 3,
         },
       })
 
-      -- 定义一个全局变量存储动态终端实例
       local dynamic_term = nil
 
-      -- 动态设置终端命令
-      local function set_command_for_filetype()
-        local filetype = vim.bo.filetype             -- 获取当前文件类型
-        local filename = vim.fn.expand("%:t")        -- 获取当前文件名
-        local filename_no_ext = vim.fn.expand("%:r") -- 获取不含扩展名的文件名
+      local function build_single_file_run_spec()
+        local fullpath = vim.api.nvim_buf_get_name(0)
+        if not fullpath or fullpath == "" then
+          return nil, "当前缓冲区尚未保存为文件，无法编译运行"
+        end
+        if vim.bo.modified then
+          vim.cmd("silent update")
+        end
 
-        if filetype == "go" then
-          return "go run " .. filename
-        elseif filetype == "java" then
-          return "javac " .. filename .. " && java " .. filename_no_ext
+        local filetype = vim.bo.filetype
+        local dir = vim.fn.fnamemodify(fullpath, ":p:h")
+        local filename = vim.fn.fnamemodify(fullpath, ":t")
+        local filename_no_ext = vim.fn.fnamemodify(fullpath, ":t:r")
+        local q_file = vim.fn.shellescape(filename)
+        local q_out = vim.fn.shellescape("./" .. filename_no_ext)
+
+        if filetype == "java" then
+          return {
+            dir = dir,
+            cmd = "javac " .. q_file .. " && java " .. vim.fn.shellescape(filename_no_ext),
+          }
         elseif filetype == "cpp" then
-          return "clang++ -std=c++23 -lfmt " .. filename .. " -o " .. filename_no_ext .. " && ./" .. filename_no_ext
+          local cxx = vim.fn.executable("clang++") == 1 and "clang++" or "g++"
+          return {
+            dir = dir,
+            cmd = cxx .. " -std=c++23 " .. q_file .. " -o " .. q_out .. " && " .. q_out,
+          }
         elseif filetype == "c" then
-          return "clang " .. filename .. " -o " .. filename_no_ext .. " && ./" .. filename_no_ext
+          local cc = vim.fn.executable("clang") == 1 and "clang" or "gcc"
+          return {
+            dir = dir,
+            cmd = cc .. " -std=c23 " .. q_file .. " -o " .. q_out .. " && " .. q_out,
+          }
         elseif filetype == "python" then
-          return "python3 " .. filename
+          return {
+            dir = dir,
+            cmd = "python3 " .. q_file,
+          }
         elseif filetype == "dart" then
-          return "dart " .. filename
-        elseif filetype == "typescript" then
-          return "node " .. filename
+          return {
+            dir = dir,
+            cmd = "dart " .. q_file,
+          }
+        elseif filetype == "typescript" or filetype == "javascript" then
+          return {
+            dir = dir,
+            cmd = "node " .. q_file,
+          }
         elseif filetype == "rust" then
-          return "cargo run" -- Rust 项目默认使用 Cargo
+          return {
+            dir = dir,
+            cmd = "cargo run",
+          }
         elseif filetype == "lua" then
-          return "lua " .. filename
+          return {
+            dir = dir,
+            cmd = "lua " .. q_file,
+          }
         else
-          return nil         -- 未支持的文件类型
+          return nil, "Unsupported filetype: " .. filetype
         end
       end
 
-      -- 创建或切换动态终端
       local function toggle_dynamic_term()
-        local cmd = set_command_for_filetype()
-        if not cmd then
+        local spec, err = build_single_file_run_spec()
+        if not spec then
           if dynamic_term then
-            dynamic_term:close() -- 直接关闭终端
-            dynamic_term = nil   -- 释放资源
+            dynamic_term:close()
+            dynamic_term = nil
           end
-          print("Unsupported filetype: " .. vim.bo.filetype)
+          vim.notify(err or ("Unsupported filetype: " .. vim.bo.filetype), vim.log.levels.WARN)
           return
         end
 
-        if not dynamic_term then
-          -- 创建一个新的终端实例
-          dynamic_term = Terminal:new({
-            cmd = "bash -c '" .. cmd .. "'", -- 动态命令
-            hidden = true,
-            direction = "float",             -- 浮动窗口
-            close_on_exit = false,           -- 关闭时保持进程
-            on_close = function(term)
-              if term.job_id then
-                vim.fn.jobstop(term.job_id) -- 终止进程
-                print("Terminated process:", term.job_id)
-              end
-              dynamic_term = nil -- 清空实例
-            end,
-          })
+        if dynamic_term then
+          dynamic_term:close()
+          dynamic_term = nil
         end
 
-        -- 切换终端的显示状态
+        -- 通过 dir 参数直接指定 cwd，配合 shellescape 兼容含空格与中文的路径
+        dynamic_term = Terminal:new({
+          cmd = spec.cmd,
+          dir = spec.dir,
+          hidden = true,
+          direction = "float",
+          close_on_exit = false,
+          on_close = function(term)
+            if term.job_id then
+              pcall(vim.fn.jobstop, term.job_id)
+            end
+            dynamic_term = nil
+          end,
+        })
+
         dynamic_term:toggle()
       end
 
-      -- 修复终端中按键后无法关闭的问题
-      local function fix_toggle_key()
-        vim.api.nvim_buf_set_keymap(0, "t", "<Esc>", [[<C-\><C-n>]], { noremap = true, silent = true })
-      end
-
-      -- 自动为终端模式添加退出键绑定
+      -- 仅在 ToggleTerm 缓冲区中绑定 <Esc> 退出终端模式及 <C-/>/<C-_> 快速隐藏，避免干扰 LazyGit/Ranger/Claude Code
       vim.api.nvim_create_autocmd("TermOpen", {
-        pattern = "term://*",
-        callback = fix_toggle_key,
+        group = vim.api.nvim_create_augroup("ToggleTermKeymaps", { clear = true }),
+        pattern = "term://*#toggleterm#*",
+        callback = function(ev)
+          vim.keymap.set("t", "<Esc>", [[<C-\><C-n>]], { buffer = ev.buf, silent = true, desc = "Exit Terminal Mode" })
+          vim.keymap.set("t", "<C-/>", "<Cmd>ToggleTerm<CR>", { buffer = ev.buf, silent = true, desc = "Toggle Terminal" })
+          vim.keymap.set("t", "<C-_>", "<Cmd>ToggleTerm<CR>", { buffer = ev.buf, silent = true, desc = "Toggle Terminal" })
+        end,
       })
 
-      -- 为快捷键绑定动态终端
-      vim.keymap.set("n", "m", toggle_dynamic_term, { noremap = true, silent = true })
+      -- 保留 <leader>rc 单文件编译运行
+      vim.keymap.set("n", "<leader>rc", toggle_dynamic_term, { silent = true, desc = "Run Current File" })
     end,
   },
 }

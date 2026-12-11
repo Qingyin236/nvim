@@ -2,6 +2,7 @@ return {
   {
     "akinsho/bufferline.nvim",
     version = "*",
+    event = "VeryLazy",
     dependencies = {
       "nvim-tree/nvim-web-devicons", -- 图标支持
     },
@@ -13,6 +14,14 @@ return {
           show_buffer_close_icons = false,
           show_close_icon = false,
           separator_style = "slant", -- 可选："slant", "thick", "thin", { 'left', 'right' }
+          offsets = {
+            {
+              filetype = "NvimTree",
+              text = "File Explorer",
+              highlight = "Directory",
+              separator = true,
+            },
+          },
         },
       })
     end,

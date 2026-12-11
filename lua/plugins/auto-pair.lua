@@ -12,7 +12,7 @@ return {
       },
       disable_filetype = { "TelescopePrompt", "vim" }, -- 在这些文件类型中禁用
       fast_wrap = {
-        map = '<C-w>',               -- 快速环绕映射
+        map = '<M-e>',               -- 避免占用插入模式标准删词快捷键 <C-w>
         chars = { '{', '[', '(', '"', "'" },
         pattern = string.gsub([[ [%'%"%)%>%]%)%}%,] ]], '%s+', ''),
         offset = 0,

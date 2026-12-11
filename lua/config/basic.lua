@@ -1,115 +1,109 @@
--- utf8
-vim.g.encoding = "UTF-8"
-vim.api.nvim_set_option_value('fileencoding', 'utf-8', { scope = 'global' })
+-- utf8（Neovim 默认内部编码即为 utf-8，此处仅确保全局 fileencoding）
+vim.api.nvim_set_option_value("fileencoding", "utf-8", { scope = "global" })
 
--- jkhl 移动时光标周围保留8行
-vim.o.scrolloff = 8
-vim.o.sidescrolloff = 8
+-- jkhl 移动时光标周围保留 8 行
+vim.opt.scrolloff = 8
+vim.opt.sidescrolloff = 8
 
--- 使用相对行号
-vim.wo.number = true
-vim.wo.relativenumber = true
+-- 使用相对行号（使用 vim.opt 确保全局生效，新建分屏/标签页不丢失）
+vim.opt.number = true
+vim.opt.relativenumber = true
 
 -- 高亮所在行
-vim.wo.cursorline = true
+vim.opt.cursorline = true
 
 -- 显示左侧图标指示列
-vim.wo.signcolumn = "auto"
+vim.opt.signcolumn = "yes"
 
--- 缩进2个空格等于一个Tab
-vim.o.tabstop = 2
-vim.bo.tabstop = 2
-vim.o.softtabstop = 2
-vim.o.shiftround = true
+-- 缩进 2 个空格等于一个 Tab
+vim.opt.tabstop = 2
+vim.opt.softtabstop = 2
+vim.opt.shiftround = true
 
 -- >> << 时移动长度
-vim.o.shiftwidth = 2
-vim.bo.shiftwidth = 2
+vim.opt.shiftwidth = 2
 
--- 空格替代tab
-vim.o.expandtab = true
-vim.bo.expandtab = true
+-- 空格替代 Tab
+vim.opt.expandtab = true
 
 -- 新行对齐当前行
-vim.o.autoindent = true
-vim.bo.autoindent = true
-vim.o.smartindent = true
+vim.opt.autoindent = true
+vim.opt.smartindent = true
 
 -- 搜索大小写不敏感，除非包含大写
-vim.o.ignorecase = true
-vim.o.smartcase = true
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
 
 -- 搜索不要高亮
-vim.o.hlsearch = false
+vim.opt.hlsearch = false
 
 -- 边输入边搜索
-vim.o.incsearch = true
+vim.opt.incsearch = true
 
--- 命令行高为2，提供足够的显示空间
-vim.o.cmdheight = 2
+-- 命令行高为 1，节省底部编辑空间
+vim.opt.cmdheight = 1
 
 -- 当文件被外部程序修改时，自动加载
-vim.o.autoread = true
-vim.bo.autoread = true
+vim.opt.autoread = true
 
 -- 禁止折行
-vim.wo.wrap = false
+vim.opt.wrap = false
 
--- 光标在行首尾时<Left><Right>可以跳到下一行
-vim.o.whichwrap = '<,>,[,]'
+-- 光标在行首尾时 <Left><Right> 可以跳到下一行
+vim.opt.whichwrap = "<,>,[,]"
 
--- 允许隐藏被修改过的buffer
-vim.o.hidden = true
+-- 允许隐藏被修改过的 buffer
+vim.opt.hidden = true
 
 -- 鼠标支持
-vim.o.mouse = "a"
+vim.opt.mouse = "a"
 
 -- 禁止创建备份文件
-vim.o.backup = false
-vim.o.writebackup = false
-vim.o.swapfile = false
+vim.opt.backup = false
+vim.opt.writebackup = false
+vim.opt.swapfile = false
 
--- smaller updatetime
-vim.o.updatetime = 300
+-- 更灵敏的 CursorHold / 诊断 / Git 状态响应
+vim.opt.updatetime = 250
 
--- 设置 timeoutlen 为等待键盘快捷键连击时间500毫秒，可根据需要设置
-vim.o.timeoutlen = 500
+-- 缩短按键组合等待时间，减少插入模式输入 j 时的停顿感
+vim.opt.timeoutlen = 300
 
 -- split window 从下边和右边出现
-vim.o.splitbelow = true
-vim.o.splitright = true
+vim.opt.splitbelow = true
+vim.opt.splitright = true
 
--- 自动补全不自动选中 (修复：使用 vim.o 而不是 vim.g)
-vim.o.completeopt = "menu,menuone,noselect,noinsert"
+-- 自动补全不自动选中
+vim.opt.completeopt = "menu,menuone,noselect,noinsert"
 
 -- 样式
-vim.o.termguicolors = true
-
--- 不可见字符的显示，这里只把空格显示为一个点
--- vim.o.list = true
--- vim.o.listchars = "space:·"
+vim.opt.termguicolors = true
 
 -- 补全增强
-vim.o.wildmenu = true
+vim.opt.wildmenu = true
 
--- Dont' pass messages to |ins-completin menu|
-vim.o.shortmess = vim.o.shortmess .. 'c'
+-- Don't pass messages to |ins-completion-menu|
+vim.opt.shortmess:append("c")
 
--- 补全最多显示10行
-vim.o.pumheight = 10
+-- 补全最多显示 10 行
+vim.opt.pumheight = 10
 
 -- 永远显示 tabline
-vim.o.showtabline = 2
+vim.opt.showtabline = 2
 
 -- 使用增强状态栏插件后不再需要 vim 的模式提示
-vim.o.showmode = false
+vim.opt.showmode = false
 
--- 持久化撤销
-vim.o.undofile = true
-vim.o.undodir = vim.fn.stdpath("data") .. "/undo"
+-- 持久化撤销（确保目录存在）
+local undodir = vim.fn.stdpath("data") .. "/undo"
+if vim.fn.isdirectory(undodir) == 0 then
+  vim.fn.mkdir(undodir, "p")
+end
+vim.opt.undofile = true
+vim.opt.undodir = undodir
 
---保存缓冲区确认
-vim.o.confirm = true
+-- 保存缓冲区确认
+vim.opt.confirm = true
 
 
 -- neovide

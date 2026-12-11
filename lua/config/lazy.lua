@@ -39,18 +39,19 @@ require("lazy").setup({
   },
   change_detection = {
     enabled = true,        -- 插件文件发生变化时检测
-    notify = true,         -- 变化时通知
+    notify = false,        -- 静默重载，避免频繁弹窗打扰
   },
-  update = {
-    concurrency = 5,       -- 并发更新任务数
-    skip_prompts = true,   -- 自动跳过提示
+  performance = {
+    rtp = {
+      disabled_plugins = {
+        "gzip",
+        "netrwPlugin",
+        "tarPlugin",
+        "tohtml",
+        "tutor",
+        "zipPlugin",
+      },
+    },
   },
-})
-
--- 启动 Neovim 时自动更新插件（可选）
-vim.api.nvim_create_autocmd("VimEnter", {
-  callback = function()
-    require("lazy").update({ show = false})  -- 不显示更新界面
-  end,
 })
 

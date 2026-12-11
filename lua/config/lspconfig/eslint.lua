@@ -1,13 +1,24 @@
-local lsp_common = require('config.lspconfig.init')  -- 保留通用配置引用
+local lsp_common = require('config.lspconfig.init')
 
--- 配置 eslint 服务器
+local base_on_attach = vim.lsp.config.eslint and vim.lsp.config.eslint.on_attach
+
+-- 配置 eslint 服务器（保留上游 on_attach 以创建 :LspEslintFixAll，并用独立 augroup 防重复注册）
 vim.lsp.config('eslint', {
-  capabilities = lsp_common.capabilities,  -- 复用通用补全能力
+  capabilities = lsp_common.capabilities,
   on_attach = function(client, bufnr)
-    -- 保留原有自动修复逻辑：保存前执行 ESLint 修复
+    if base_on_attach then
+      base_on_attach(client, bufnr)
+    end
+
+    local group = vim.api.nvim_create_augroup('LspEslintFixAll_' .. bufnr, { clear = true })
     vim.api.nvim_create_autocmd('BufWritePre', {
+      group = group,
       buffer = bufnr,
-      command = 'EslintFixAll',  -- 保存时自动修复可修复的 ESLint 问题
+      callback = function()
+        if vim.fn.exists(':LspEslintFixAll') == 2 then
+          vim.cmd('LspEslintFixAll')
+        end
+      end,
     })
   end,
 })

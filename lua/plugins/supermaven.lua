@@ -1,6 +1,7 @@
 return {
   {
     "supermaven-inc/supermaven-nvim",
+    event = "InsertEnter",
     config = function()
       require("supermaven-nvim").setup({
         keymaps = {
@@ -13,7 +14,7 @@ return {
           suggestion_color = "#A89984",
           cterm = 244,
         },
-        log_level = "info",                -- 设置为 "off" 可禁用日志
+        log_level = "warn",                -- 减少日常冗余日志写入
         disable_inline_completion = false, -- 启用 inline 补全（用于非 cmp 用户）
         disable_keymaps = false,           -- 使用内置快捷键
         condition = function()

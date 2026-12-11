@@ -1,6 +1,13 @@
 return {
   'nvimdev/dashboard-nvim',
   event = 'VimEnter',
+  cond = function()
+    if vim.fn.argc() == 0 then
+      return true
+    end
+    local first_arg = vim.fn.argv(0)
+    return vim.fn.isdirectory(first_arg) == 0
+  end,
   dependencies = { 'nvim-tree/nvim-web-devicons' },
   config = function()
     require('dashboard').setup {
@@ -32,7 +39,16 @@ return {
             desc = 'Config              ',
             key = 'c',
             keymap = 'c',
-            action = 'edit ~/.config/nvim/init.lua'
+            action = function()
+              vim.cmd.edit(vim.fn.fnameescape(vim.fn.stdpath('config') .. '/init.lua'))
+            end
+          },
+          {
+            icon = '  ',
+            desc = 'Keymaps             ',
+            key = 'k',
+            keymap = 'k',
+            action = 'Keymaps'
           },
           {
             icon = '󰿅  ',

@@ -13,7 +13,10 @@ return {
       return mapping.desc and mapping.desc ~= ""
     end,
     -- 可以在这里添加映射，或稍后使用 `require('which-key').add()`
-    spec = {},
+    spec = {
+      { "<leader>R", group = "Project (Build/Test/ESP-IDF)" },
+      { "<leader>x", group = "Diagnostics Lists" },
+    },
     -- 检测到映射问题时显示警告
     notify = true,
     -- 自动设置映射的触发器，也可手动设置

@@ -1,5 +1,6 @@
 return {
   "lukas-reineke/indent-blankline.nvim",
+  event = { "BufReadPost", "BufNewFile" },
   main = "ibl",
   opts = {
     indent = {
@@ -20,6 +21,7 @@ return {
         "help",
         "alpha",
         "dashboard",
+        "NvimTree",
         "neo-tree",
         "Trouble",
         "lazy",
