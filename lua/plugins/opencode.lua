@@ -1,6 +1,7 @@
 local tui = {
   buf = nil,
   win = nil,
+  prev_win = nil,
   job = nil,
   cwd = nil,
   session_id = nil,
@@ -57,28 +58,84 @@ local function setup_tui_win(win)
   vim.wo[win].relativenumber = false
   vim.wo[win].signcolumn = "no"
   vim.wo[win].foldcolumn = "0"
-  vim.wo[win].winfixwidth = true
+  vim.wo[win].winblend = 0
 end
 
-local function open_tui_split(buf, enter, start_insert)
-  local prev_win = vim.api.nvim_get_current_win()
-  local max_width = math.max(30, vim.o.columns - 20)
-  local width = math.min(math.max(48, math.floor(vim.o.columns * 0.42)), max_width)
-  vim.cmd("botright vertical " .. width .. "split")
-  local win = vim.api.nvim_get_current_win()
-  vim.api.nvim_win_set_buf(win, buf)
+local function build_float_win_config(cwd)
+  local cols = vim.o.columns
+  local lines = math.max(12, vim.o.lines - vim.o.cmdheight)
+  local width = math.min(math.max(60, math.floor(cols * 0.88)), math.max(20, cols - 4))
+  local height = math.min(math.max(16, math.floor(lines * 0.84)), math.max(10, lines - 4))
+  local row = math.max(1, math.floor((lines - height) / 2))
+  local col = math.max(0, math.floor((cols - width) / 2))
+  local dir_name = vim.fn.fnamemodify(cwd or vim.fn.getcwd(), ":t")
+  if dir_name == "" then
+    dir_name = "Workspace"
+  end
+  return {
+    relative = "editor",
+    width = width,
+    height = height,
+    row = row,
+    col = col,
+    style = "minimal",
+    border = "rounded",
+    title = string.format(" OpenCode · %s · Alt+d hide · Alt+x exit ", dir_name),
+    title_pos = "left",
+    zindex = 45,
+  }
+end
+
+local function remember_editor_win()
+  local cur = vim.api.nvim_get_current_win()
+  if vim.api.nvim_win_is_valid(cur) then
+    local cfg = vim.api.nvim_win_get_config(cur)
+    if (cfg.relative or "") == "" then
+      tui.prev_win = cur
+    end
+  end
+end
+
+local function restore_editor_win()
+  if tui.prev_win and vim.api.nvim_win_is_valid(tui.prev_win) then
+    pcall(vim.api.nvim_set_current_win, tui.prev_win)
+  end
+end
+
+local function hide_opencode_tui()
+  if not tui_is_visible() then
+    return
+  end
+  vim.cmd("stopinsert")
+  pcall(vim.api.nvim_win_close, tui.win, true)
+  tui.win = nil
+  restore_editor_win()
+end
+
+local function open_tui_float(buf, cwd, enter, start_insert)
+  vim.api.nvim_exec_autocmds("User", {
+    pattern = "FloatTerminalOpen",
+    data = { source = "opencode" },
+  })
+  remember_editor_win()
+  local win = vim.api.nvim_open_win(buf, true, build_float_win_config(cwd))
   setup_tui_win(win)
   tui.win = win
-  if enter == false and vim.api.nvim_win_is_valid(prev_win) then
-    vim.api.nvim_set_current_win(prev_win)
+  if enter == false then
+    vim.cmd("stopinsert")
+    restore_editor_win()
   elseif start_insert ~= false then
-    vim.cmd("startinsert")
+    vim.schedule(function()
+      if vim.api.nvim_win_is_valid(win) and vim.api.nvim_get_current_win() == win then
+        vim.cmd("startinsert")
+      end
+    end)
   end
   return win
 end
 
 local function close_stale_tui()
-  if tui.win and vim.api.nvim_win_is_valid(tui.win) and #vim.api.nvim_tabpage_list_wins(0) > 1 then
+  if tui.win and vim.api.nvim_win_is_valid(tui.win) then
     pcall(vim.api.nvim_win_close, tui.win, true)
   end
   tui.win = nil
@@ -94,6 +151,13 @@ local function close_stale_tui()
   tui.session_id = nil
 end
 
+local function exit_opencode_tui()
+  vim.cmd("stopinsert")
+  close_stale_tui()
+  restore_editor_win()
+  notify("OpenCode 浮窗进程已退出（会话仍保留，按 Alt+o 或 <leader>ot 可重新打开）", vim.log.levels.INFO, 3000)
+end
+
 local function launch_tui(cmd, cwd, session_id, enter)
   close_stale_tui()
   local buf = vim.api.nvim_create_buf(false, true)
@@ -103,14 +167,13 @@ local function launch_tui(cmd, cwd, session_id, enter)
   tui.cwd = cwd
   tui.session_id = session_id
 
-  local prev_win = vim.api.nvim_get_current_win()
-  local win = open_tui_split(buf, true, false)
+  local win = open_tui_float(buf, cwd, true, false)
 
-  -- 仅在 OpenCode TUI 终端内映射窗口跳转，保留 <Esc> 给 OpenCode TUI，不冲突 tmux 前缀 <C-a>
-  vim.keymap.set("t", "<C-h>", [[<C-\><C-n><C-w>h]], { buffer = buf, silent = true, desc = "OpenCode TUI: Focus Left Window" })
-  vim.keymap.set("t", "<C-j>", [[<C-\><C-n><C-w>j]], { buffer = buf, silent = true, desc = "OpenCode TUI: Focus Down Window" })
-  vim.keymap.set("t", "<C-k>", [[<C-\><C-n><C-w>k]], { buffer = buf, silent = true, desc = "OpenCode TUI: Focus Up Window" })
-  vim.keymap.set("t", "<C-l>", [[<C-\><C-n><C-w>l]], { buffer = buf, silent = true, desc = "OpenCode TUI: Focus Right Window" })
+  -- 浮窗内快捷键：Alt+d 隐藏到后台，Alt+o 切换，Alt+x 退出进程；保留 <Esc> 给 OpenCode TUI，不冲突 tmux <C-a>
+  vim.keymap.set({ "t", "n" }, "<M-d>", hide_opencode_tui, { buffer = buf, silent = true, desc = "OpenCode Float: Hide (Background)" })
+  vim.keymap.set({ "t", "n" }, "<M-o>", hide_opencode_tui, { buffer = buf, silent = true, desc = "OpenCode Float: Toggle Hide" })
+  vim.keymap.set({ "t", "n" }, "<M-x>", exit_opencode_tui, { buffer = buf, silent = true, desc = "OpenCode Float: Exit Process" })
+  vim.keymap.set("n", "q", hide_opencode_tui, { buffer = buf, silent = true, desc = "OpenCode Float: Hide (Background)" })
 
   local job_id = vim.fn.jobstart(cmd, {
     term = true,
@@ -120,7 +183,7 @@ local function launch_tui(cmd, cwd, session_id, enter)
         if tui.buf ~= buf then
           return
         end
-        if tui.win and vim.api.nvim_win_is_valid(tui.win) and #vim.api.nvim_tabpage_list_wins(0) > 1 then
+        if tui.win and vim.api.nvim_win_is_valid(tui.win) then
           pcall(vim.api.nvim_win_close, tui.win, true)
         end
         if vim.api.nvim_buf_is_valid(buf) then
@@ -131,22 +194,27 @@ local function launch_tui(cmd, cwd, session_id, enter)
         tui.job = nil
         tui.cwd = nil
         tui.session_id = nil
+        restore_editor_win()
       end)
     end,
   })
 
   if job_id <= 0 then
     close_stale_tui()
-    notify("无法启动 OpenCode TUI 终端（请确认 `opencode` 在 PATH 中）", vim.log.levels.ERROR, 6000)
+    restore_editor_win()
+    notify("无法启动 OpenCode 浮窗终端（请确认 `opencode` 在 PATH 中）", vim.log.levels.ERROR, 6000)
     return
   end
 
   tui.job = job_id
-  if enter == false and vim.api.nvim_win_is_valid(prev_win) then
-    vim.cmd("stopinsert")
-    vim.api.nvim_set_current_win(prev_win)
+  if enter == false then
+    hide_opencode_tui()
   elseif vim.api.nvim_win_is_valid(win) then
-    vim.cmd("startinsert")
+    vim.schedule(function()
+      if vim.api.nvim_win_is_valid(win) and vim.api.nvim_get_current_win() == win then
+        vim.cmd("startinsert")
+      end
+    end)
   end
 end
 
@@ -183,7 +251,7 @@ local function notify_sent(session, created)
     notify(
       "已发送至 OpenCode 会话 "
         .. label
-        .. "\n当前右侧 TUI 附着的是其他会话，连按两次 <leader>ot 可切换至目标会话",
+        .. "\n当前 OpenCode 浮窗附着的是其他会话，按 Alt+x 退出后再按 Alt+o 可切换至目标会话",
       vim.log.levels.WARN,
       5500
     )
@@ -191,7 +259,7 @@ local function notify_sent(session, created)
     notify(
       "当前目录尚无会话，已自动新建并发送至 "
         .. label
-        .. "\n按 <leader>ot 打开 OpenCode TUI 查看回复（或在 tmux 运行 opencode --session "
+        .. "\n按 Alt+o 或 <leader>ot 打开 OpenCode 浮窗查看回复（或在 tmux 运行 opencode --session "
         .. session.id
         .. "）",
       vim.log.levels.INFO,
@@ -201,7 +269,7 @@ local function notify_sent(session, created)
     notify(
       "已发送至 OpenCode 会话 "
         .. label
-        .. "\n按 <leader>ot 打开 OpenCode TUI 查看回复（或在 tmux 运行 opencode -c）",
+        .. "\n按 Alt+o 或 <leader>ot 打开 OpenCode 浮窗查看回复（或在 tmux 运行 opencode -c）",
       vim.log.levels.INFO,
       5000
     )
@@ -296,25 +364,26 @@ end
 
 local function toggle_opencode_tui()
   if tui_is_visible() then
-    if #vim.api.nvim_tabpage_list_wins(0) > 1 then
-      vim.api.nvim_win_close(tui.win, true)
-      tui.win = nil
-    else
-      notify("当前仅剩 OpenCode 终端窗口，无法关闭最后一个窗口", vim.log.levels.WARN, 3000)
-    end
+    hide_opencode_tui()
     return
   end
 
+  if vim.fn.mode() == "t" then
+    vim.cmd("stopinsert")
+  end
+
   local cwd = vim.fn.getcwd()
+  -- 已有同目录存活的 OpenCode 后台浮窗进程时，零延迟秒开，无需等待 HTTP 往返
+  if tui_job_running() and tui.cwd == cwd then
+    open_tui_float(tui.buf, cwd, true, true)
+    return
+  end
+
   require("opencode.server.discovery")
     .get()
     :next(function(server)
       return ensure_session(server, cwd):next(function(resolved)
         local session = resolved.session
-        if tui_job_running() and tui.cwd == cwd and tui.session_id == session.id then
-          open_tui_split(tui.buf, true)
-          return
-        end
         launch_tui({ "opencode", "--session", session.id }, cwd, session.id, true)
         if resolved.created then
           notify("已在当前目录新建并附着 OpenCode 会话 " .. session_label(session), vim.log.levels.INFO, 4000)
@@ -337,7 +406,7 @@ return {
       vim.g.opencode_opts = vim.g.opencode_opts or {}
     end,
     config = function()
-      -- 当后台守护服务未运行时，通过同一套右侧终端启动 OpenCode
+      -- 当后台守护服务未运行时，通过浮窗后台拉起 OpenCode
       local cfg = require("opencode.config")
       if cfg.opts and cfg.opts.server then
         cfg.opts.server.start = function()
@@ -345,8 +414,29 @@ return {
         end
       end
 
-      -- 监听 OpenCode V2 SSE 事件，在 TUI 未展开时提示回复完成或执行失败
+      -- 监听 OpenCode V2 SSE 事件、窗口缩放及其他浮窗打开事件
       local group = vim.api.nvim_create_augroup("OpencodeUserFeedback", { clear = true })
+
+      vim.api.nvim_create_autocmd("VimResized", {
+        group = group,
+        callback = function()
+          if tui_is_visible() then
+            pcall(vim.api.nvim_win_set_config, tui.win, build_float_win_config(tui.cwd))
+          end
+        end,
+        desc = "Resize OpenCode floating window on terminal resize",
+      })
+
+      vim.api.nvim_create_autocmd("User", {
+        group = group,
+        pattern = "FloatTerminalOpen",
+        callback = function(args)
+          if args.data and args.data.source ~= "opencode" and tui_is_visible() then
+            hide_opencode_tui()
+          end
+        end,
+        desc = "Auto-hide OpenCode float when another floating terminal opens",
+      })
 
       vim.api.nvim_create_autocmd("User", {
         group = group,
@@ -368,7 +458,7 @@ return {
               local label = (tracked.title and tracked.title ~= "") and ("「" .. tracked.title .. "」")
                 or ("(" .. short_id(sid) .. ")")
               notify(
-                "OpenCode 已完成回复 " .. label .. "\n按 <leader>ot 打开 TUI 查看（或在 tmux 运行 opencode -c）",
+                "OpenCode 已完成回复 " .. label .. "\n按 Alt+o 或 <leader>ot 打开浮窗查看（或在 tmux 运行 opencode -c）",
                 vim.log.levels.INFO,
                 5000
               )
@@ -463,7 +553,15 @@ return {
           toggle_opencode_tui()
         end,
         mode = { "n" },
-        desc = "OpenCode: Toggle TUI",
+        desc = "OpenCode: Toggle Float TUI",
+      },
+      {
+        "<M-o>",
+        function()
+          toggle_opencode_tui()
+        end,
+        mode = { "n", "t" },
+        desc = "OpenCode: Toggle Float TUI (Alt+o)",
       },
     },
   },
