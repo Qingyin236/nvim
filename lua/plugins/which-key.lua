@@ -14,7 +14,19 @@ return {
     end,
     -- 可以在这里添加映射，或稍后使用 `require('which-key').add()`
     spec = {
+      { "<leader>c", group = "Code / LSP" },
+      { "<leader>d", group = "Debug (DAP / DB)" },
+      { "<leader>f", group = "Find (Telescope)" },
+      { "<leader>g", group = "Git (Gitsigns)" },
+      { "<leader>l", group = "LazyGit / Logpoint" },
+      { "<leader>m", group = "Markdown" },
+      { "<leader>n", group = "Notifications" },
+      { "<leader>o", group = "OpenCode" },
+      { "<leader>q", group = "Buffers (Close)" },
+      { "<leader>r", group = "Run / Rename / Ranger" },
       { "<leader>R", group = "Project (Build/Test/ESP-IDF)" },
+      { "<leader>t", group = "Terminal / Translate" },
+      { "<leader>u", group = "UI / Toggles" },
       { "<leader>x", group = "Diagnostics Lists" },
     },
     -- 检测到映射问题时显示警告

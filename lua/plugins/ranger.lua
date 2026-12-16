@@ -1,7 +1,7 @@
 return {
   "kelly-lin/ranger.nvim",
   keys = {
-    { "<leader>r", function() require("ranger-nvim").open(true) end, desc = "Open file manager (Ranger)" },
+    { "<leader>rf", function() require("ranger-nvim").open(true) end, desc = "Open File Manager (Ranger)" },
   },
   dependencies = { "nvim-lua/plenary.nvim" }, -- 确保依赖被加载
   config = function()

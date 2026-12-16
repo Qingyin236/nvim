@@ -105,6 +105,51 @@ vim.opt.undodir = undodir
 -- 保存缓冲区确认
 vim.opt.confirm = true
 
+-- 统一诊断显示：按严重级别排序，浮窗使用圆角边框并标注来源（clang / clang-tidy 等）
+vim.diagnostic.config({
+  severity_sort = true,
+  virtual_text = {
+    spacing = 2,
+    prefix = "●",
+  },
+  float = {
+    border = "rounded",
+    source = "if_many",
+  },
+})
+
+local dev_ux_group = vim.api.nvim_create_augroup("BasicDeveloperUX", { clear = true })
+
+-- 重新打开文件时自动恢复上次光标位置（跳过 git 提交信息等临时缓冲）
+vim.api.nvim_create_autocmd("BufReadPost", {
+  group = dev_ux_group,
+  callback = function(ev)
+    local exclude = { gitcommit = true, gitrebase = true, help = true, qf = true }
+    if exclude[vim.bo[ev.buf].filetype] or vim.bo[ev.buf].buftype ~= "" then
+      return
+    end
+    local mark = vim.api.nvim_buf_get_mark(ev.buf, '"')
+    local lcount = vim.api.nvim_buf_line_count(ev.buf)
+    if mark[1] > 0 and mark[1] <= lcount then
+      pcall(vim.api.nvim_win_set_cursor, 0, mark)
+    end
+  end,
+  desc = "Restore last cursor position on file open",
+})
+
+-- 保存文件时若父目录不存在则自动创建
+vim.api.nvim_create_autocmd("BufWritePre", {
+  group = dev_ux_group,
+  callback = function(ev)
+    if ev.match:match("^%w%w+:[\\/][\\/]") then
+      return
+    end
+    local file = vim.uv.fs_realpath(ev.match) or ev.match
+    vim.fn.mkdir(vim.fn.fnamemodify(file, ":p:h"), "p")
+  end,
+  desc = "Auto-create missing parent directories on save",
+})
+
 
 -- neovide
 if vim.g.neovide then

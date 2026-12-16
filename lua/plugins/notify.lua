@@ -12,13 +12,12 @@ return {
     {
       '<leader>nh',
       function()
-        require('telescope').extensions.notify.notify()
+        local telescope = require('telescope')
+        pcall(telescope.load_extension, 'notify')
+        telescope.extensions.notify.notify()
       end,
       desc = 'Show Notification History',
     },
-  },
-  dependencies = {
-    'nvim-telescope/telescope.nvim', -- 可选，用于查看通知历史
   },
   config = function()
     local notify = require('notify')
@@ -79,12 +78,7 @@ return {
     
     -- 设置为默认通知函数
     vim.notify = notify
-    
-    -- 集成 Telescope（如果可用）
-    pcall(function()
-      require('telescope').load_extension('notify')
-    end)
-    
+
     -- 实用的通知函数
     _G.notify_info = function(msg, title)
       notify(msg, vim.log.levels.INFO, { title = title or 'Info' })

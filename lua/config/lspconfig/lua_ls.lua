@@ -7,7 +7,11 @@ vim.lsp.config('lua_ls', {
     Lua = {
       diagnostics = { globals = { 'vim' } },  -- 识别 vim 全局变量，避免报错
       workspace = {
-        library = vim.api.nvim_get_runtime_file('', true),  -- 包含 Neovim 运行时文件作为库
+        -- 仅索引 Neovim 运行时与当前配置目录，避免扫描全部插件导致卡顿
+        library = {
+          vim.env.VIMRUNTIME,
+          vim.fn.stdpath('config') .. '/lua',
+        },
         checkThirdParty = false,  -- 禁用第三方库检查（避免提示安装 Lua 环境）
       },
     },

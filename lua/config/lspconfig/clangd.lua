@@ -24,8 +24,20 @@ local query_drivers = {
   home .. '/.espressif/tools/riscv32-esp-elf/*/riscv32-esp-elf/bin/riscv32-esp-elf-g++',
 }
 
+local base_on_attach = vim.lsp.config.clangd and vim.lsp.config.clangd.on_attach
+
 vim.lsp.config('clangd', {
   capabilities = lsp_common.capabilities,
+  on_attach = function(client, bufnr)
+    if type(base_on_attach) == 'function' then
+      base_on_attach(client, bufnr)
+    end
+    vim.keymap.set('n', '<leader>ch', '<cmd>LspClangdSwitchSourceHeader<CR>', {
+      buffer = bufnr,
+      silent = true,
+      desc = 'Clangd: Switch Header / Source',
+    })
+  end,
   cmd = {
     'clangd',
     '--background-index',

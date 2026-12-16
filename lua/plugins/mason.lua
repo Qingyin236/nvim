@@ -2,28 +2,6 @@ return {
   'williamboman/mason.nvim',
   cmd = { 'Mason', 'MasonInstall', 'MasonUpdate', 'MasonUninstall', 'MasonLog' },
   build = ':MasonUpdate',
-  opts = {
-    ensure_installed = {
-      'lua-language-server',
-      'eslint-lsp',
-      'html-lsp',
-      'css-lsp',
-      'c3-lsp',
-      'clangd',
-      'pyright',
-      'zls',
-      'typescript-language-server',
-    },
-  },
-  config = function(_, opts)
-    require('mason').setup(opts)
-    local registry = require('mason-registry')
-
-    for _, tool in ipairs(opts.ensure_installed) do
-      local ok, package = pcall(registry.get_package, tool)
-      if ok and not package:is_installed() then
-        package:install()
-      end
-    end
-  end,
+  -- LSP 服务器统一由 lsp.lua 中的 mason-lspconfig.ensure_installed 管理，避免重复维护与安装未启用工具（如 c3-lsp/zls）
+  opts = {},
 }

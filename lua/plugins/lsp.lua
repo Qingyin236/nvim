@@ -20,6 +20,8 @@ return {
         'html',
         'cssls',
         'clangd',
+        'pyright',
+        'ts_ls',
         -- 'gopls', -- 暂不使用 Go 开发，取消自动安装
         'rust_analyzer',
       },

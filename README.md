@@ -17,6 +17,14 @@
   - 自动识别 **ESP-IDF / CMake / Makefile** 及混合项目，异步执行且使用独立 `cwd`（不改变 Neovim 全局工作目录）。
   - ESP-IDF 与 Makefile 构建失败时精确解析相对报错路径送入 Quickfix，完整原始日志（含无行号的链接/配置错误）保留于 `:ProjectTaskLog`（`<Space>Rl`），并防止并发旧任务覆盖新任务的 Quickfix。
   - ESP-IDF 烧录（`<Space>Rf`）与串口监视（`<Space>Rm`）拆分为独立 ToggleTerm 任务，优先继承当前终端环境与 `ESPPORT` / 项目配置，绝不在全局写死串口设备名。
+- **OpenCode 浮窗联动与后台浮动终端**：
+  - 集成 `opencode.nvim`（OpenCode V2 API），支持 `<Space>oa/ob/od/os` 带光标/选区/文件/`clangd` 诊断提问，按 `Alt+o` / `<Space>ot` 一键弹出居中圆角 OpenCode 浮窗（后台保活、自动附着当前目录会话、回复完成弹窗提醒）。
+  - 保留 `<C-/>` 底部横屏终端的同时，新增 `Alt+t` / `<Space>tf` 通用后台居中圆角浮窗终端；浮窗内统一支持 `Alt+d` 隐藏至后台保活、`Alt+x` 退出进程，且 `Alt+o` ↔ `Alt+t` 无缝互切不叠窗。
+- **Obsidian 风格 Markdown 内嵌渲染**：
+  - 集成 `render-markdown.nvim`（`preset = "obsidian"` + 适配 `tsumugi` 的 `@markup.*` 高亮），支持 Obsidian Live Preview、27 种 Callouts、`[[双链]]`、7 种任务复选框、`==高亮==`、YAML Frontmatter 与圆角表格，按 `<Space>mr` 随时切换源码/渲染。
+- **高效代码导航与 Git 行内操作**：
+  - 集成 `gitsigns.nvim`（行内改动槽位、`[h`/`]h` 跳 hunk、浮窗 Diff 预览、单块暂存/撤销与 Blame）和 `flash.nvim`（`s` 屏幕内极速跳转、`gs` Treesitter 节点选择）。
+  - `Telescope` 预设忽略 `build/` / `managed_components/` / `.git/` 等产物目录，支持 LSP 定义/引用预览与符号/光标词/最近文件检索。
 - **克制流畅的补全与编辑体验**：
   - `blink.cmp` 补全菜单最多显示 8 行，不预选第一项（未选中时 `<CR>` 正常换行，选中后确认补全，C/C++ 函数不插双份括号）。
   - 文档浮窗改为 `<C-Space>` 按需开关，保留函数签名浮窗提示；`LuaSnip` 展开后支持 `<Tab>` / `<S-Tab>` 前后跳转占位符。
@@ -66,7 +74,7 @@ nvim
 ```text
 ~/.config/nvim/
 ├── init.lua                        # 入口：启用 vim.loader、禁用 netrw、加载核心模块
-├── lazy-lock.json                  # 插件版本锁（54 个插件）
+├── lazy-lock.json                  # 插件版本锁（59 个插件）
 ├── README.md                       # 项目总览说明（本文件）
 ├── USAGE.md                        # 详细开发工作流使用指南
 ├── KEYMAPS.md                      # 完整快捷键速查表（支持 :Keymaps / <Space>? 浮窗查阅）
@@ -81,7 +89,7 @@ nvim
     │   └── lspconfig/              # 各语言 LSP 配置（clangd / lua_ls / eslint / ts / pyright / rust 等）
     ├── extra/
     │   └── copy-light.lua          # 复制文本高亮（vim.hl.on_yank）
-    ├── plugins/                    # 40 个模块化插件配置
+    ├── plugins/                    # 模块化插件配置（含 OpenCode / Obsidian 渲染 / Gitsigns / Flash 等）
     └── snippets/                   # LuaSnip 自定义代码片段（markdown / todo / go）
 ```
 
@@ -127,9 +135,9 @@ nvim
 | 文件与搜索 | `nvim-tree.lua`、`telescope.nvim`、`ranger.nvim` | 左侧文件树、模糊搜索与 Ranger 文件管理 |
 | 语法与补全 | `nvim-treesitter`（`main` 分支）、`blink.cmp`、`LuaSnip`、`friendly-snippets`、`nvim-autopairs`、`nvim-ts-autotag` | 原生 Tree-sitter 高亮/缩进、8 行补全菜单、片段跳转、自动括号与标签 |
 | LSP 与调试 | `nvim-lspconfig`、`mason.nvim`、`mason-lspconfig.nvim`、`lspkind.nvim`、`nvim-dap`、`nvim-dap-ui`、`nvim-dap-virtual-text`、`mason-nvim-dap.nvim` | 多语言 LSP（默认显式启用 `clangd`/`lua_ls`/`pyright`/`ts_ls`/`eslint`/`html`/`cssls`/`rust_analyzer`）与 `codelldb` 调试 |
-| 构建与终端 | `cmake-tools.nvim`、`toggleterm.nvim`、`lazygit.nvim` | CMake 管理、内置终端、单文件运行与 Git 界面 |
-| 编辑增强 | `tcomment_vim`、`vim-surround`、`wildfire.vim`、`vim-visual-multi` | 快捷注释、成对包裹、智能扩选与多光标 |
-| AI 与扩展工具 | `codecompanion.nvim`、`claude-code.nvim`、`supermaven-nvim`、`kd_translate.nvim`、`markdown-preview.nvim`、`vim-dadbod`（含 UI/补全）、`competitest.nvim`、`flutter-tools.nvim`、`live-server.nvim` | AI 聊天/补全、翻译、Markdown 预览、数据库、竞赛编程与前端工具（`go.nvim` 默认禁用） |
+| 构建与终端 | `cmake-tools.nvim`、`toggleterm.nvim`、`gitsigns.nvim`、`lazygit.nvim` | CMake 管理、内置横屏/后台浮窗终端、Git 行内改动与 LazyGit 界面 |
+| 编辑增强 | `flash.nvim`、`tcomment_vim`、`vim-surround`、`wildfire.vim`、`vim-visual-multi` | 屏幕内极速跳转、快捷注释、成对包裹、智能扩选与多光标 |
+| AI 与扩展工具 | `opencode.nvim`、`render-markdown.nvim`、`markdown-preview.nvim`、`codecompanion.nvim`、`claude-code.nvim`、`supermaven-nvim`、`kd_translate.nvim`、`vim-dadbod`（含 UI/补全）、`competitest.nvim`、`flutter-tools.nvim`、`live-server.nvim` | OpenCode V2 浮窗联动、Obsidian 风格 Markdown 渲染/浏览器预览、AI 补全、翻译、数据库、竞赛编程与前端工具（`go.nvim` 默认禁用） |
 
 ---
 
@@ -139,18 +147,20 @@ nvim
 
 | 分类 | 快捷键 | 模式 | 说明 |
 |---|---|---|---|
-| 基础与编辑 | `jk` / `<C-a>` / `Y` | `i` / `n` / `n,v` | 退出插入模式 / 全选 / 复制到系统剪贴板 |
-| 注释与多光标 | `<Space>cc` / `gcb` / `<C-n>` | `n,v` / `n` / `n` | 行注释切换 / 块注释 / 启动多光标 |
-| 文件与窗口 | `<Space>e` / `<Space>r` / `H` / `L` | `n` | 开关文件树 / Ranger / 切换上一/下一个 Buffer |
+| 基础与编辑 | `jk` / `s` / `gs` / `Y` | `i` / `n,x,o` / `n,v` | 退出插入 / Flash 极速跳转 / Treesitter 选择 / 复制到系统剪贴板 |
+| 注释与多光标 | `<Space>cc` / `gcc` / `<C-n>` | `n,v` / `n` / `n` | 注释切换 / 原生行注释 / 启动多光标 |
+| 文件与窗口 | `<Space>e` / `<Space>rf` / `H` `L` / `<Space>qd` | `n` | 文件树 / Ranger / 切换 Buffer / 安全关闭当前 Buffer |
 | 分屏与缩放 | `<C-h/j/k/l>` / `<M-方向键>` / `<Space>z` | `n` | 切分屏 / 调窗口尺寸 / NeoZoom 放大还原 |
-| 模糊搜索 | `<Space>ff` / `<Space>fg` / `<Space>fb` / `<Space>fd` | `n` | 找文件 / 全局内容搜索 / 缓冲区 / 诊断 |
-| LSP 导航 | `gd` / `gr` / `K` / `<C-t>` / `<Space>ca` / `<Space>rn` / `<Space>cf` | `n` | 定义 / 引用 / 悬停 / 原生标签返回 / Code Action / 重命名 / 格式化 |
+| 模糊搜索 | `<Space>ff` / `<Space>fg` / `<Space>fs` / `<Space>fw` / `<Space>fr` | `n` | 找文件 / 全局搜索 / 当前文件符号 / 光标词 / 最近文件 |
+| LSP 导航 | `gd` / `gr` / `K` / `<C-t>` / `<Space>ch` / `<Space>ca` / `<Space>rn` / `<Space>cf` / `<Space>uh` | `n` | 定义 / 引用 / 悬停 / 标签返回 / C/C++ 切头文件 / Code Action / 重命名 / 格式化 / Inlay Hints |
 | 诊断与 Quickfix | `[d` `]d` / `<Space>cd` / `<Space>xl` / `<Space>xq` / `[q` `]q` | `n` | 跳诊断 / 行诊断浮窗 / Location List（不覆盖 QF）/ Quickfix List / 浏览 QF |
 | 补全与片段 | `<C-Space>` / `<Tab>` `<S-Tab>` / `<C-n>` `<C-p>` / `<CR>` | `i` / `i,s` | 触发或切换文档 / 选候选与跳占位符 / 选候选 / 确认或换行 |
 | 项目工作流 | `<Space>Rb` / `<Space>Rt` / `<Space>Rf` / `<Space>Rm` / `<Space>Rl` | `n` | 项目构建 / 运行测试 / ESP-IDF 烧录 / 串口监视 / 查看完整日志 |
-| 终端与单文件 | `<C-/>`（或 `<C-_>`）/ `<Esc>` / `<Space>rc` | `n,t` / `t` / `n` | 开关底部终端 / ToggleTerm 退回普通模式 / 编译运行当前单文件 |
+| 浮窗与终端 | `<M-o>` `<Space>ot` / `<M-t>` `<Space>tf` / `<M-d>` `<M-x>` / `<C-/>` / `<Space>rc` | `n,t` / `n` | OpenCode 浮窗 / 通用后台浮窗 / 浮窗隐藏或退出 / 底部终端 / 单文件运行 |
+| OpenCode 提问 | `<Space>oa` / `<Space>ob` / `<Space>od` / `<Space>os` | `n,x` | 问光标或选区 / 问当前文件 / 问诊断 / 功能菜单 |
+| Git（Gitsigns） | `]h` `[h` / `<Space>gp` / `<Space>gs` / `<Space>gr` / `<Space>gb` / `<Space>lg` | `n` / `n,v` | 跳改动块 / 预览 Diff / 暂存 / 撤销 / Blame / LazyGit |
+| Markdown / 翻译 | `<Space>mr` / `<Space>mk` / `<Space>tw` / `<Space>?` | `n` / `n,v` | 开关 Obsidian 渲染 / 浏览器预览 / 查词翻译 / 快捷键速查浮窗 |
 | 调试器（DAP） | `<F5>` / `<F10>` `<F11>` `<F12>` / `<Space>b` / `<Space>du` | `n` | 启动继续 / 单步调试 / 断点 / 开关 DAP UI |
-| Git / AI / 帮助 | `<Space>lg` / `<Space>a` / `<Space>cl` / `<Space>?` | `n` | LazyGit / CodeCompanion / Claude Code / 打开快捷键清单浮窗 |
 
 ---
 

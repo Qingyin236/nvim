@@ -19,9 +19,33 @@ map('v', 'Y', '"+y', { noremap = true, silent = true, desc = "Yank selection to 
 -- nvim-tree file explorer
 map("n", "<leader>e", "<cmd>NvimTreeToggle<CR>", { desc = "Toggle File Explorer (nvim-tree)" })
 
--- BufferLine tab navigation
+-- BufferLine tab navigation & safe buffer close
 map("n", "H", "<cmd>BufferLineCyclePrev<CR>", { desc = "Previous buffer" })
 map("n", "L", "<cmd>BufferLineCycleNext<CR>", { desc = "Next buffer" })
+
+local function safe_close_current_buffer()
+  local cur = vim.api.nvim_get_current_buf()
+  if vim.bo[cur].modified then
+    vim.notify("当前缓冲区有未保存修改，请先保存或使用 :bd!", vim.log.levels.WARN)
+    return
+  end
+  local listed = vim.tbl_filter(function(b)
+    return b.bufnr ~= cur and vim.api.nvim_buf_is_valid(b.bufnr)
+  end, vim.fn.getbufinfo({ buflisted = 1 }))
+
+  if #listed > 0 then
+    table.sort(listed, function(a, b)
+      return (a.lastused or 0) > (b.lastused or 0)
+    end)
+    vim.api.nvim_win_set_buf(0, listed[1].bufnr)
+  else
+    vim.cmd("enew")
+  end
+  pcall(vim.api.nvim_buf_delete, cur, { force = false })
+end
+
+map("n", "<leader>qd", safe_close_current_buffer, { desc = "Close Current Buffer (Keep Layout)" })
+map("n", "<leader>qo", "<cmd>BufferLineCloseOthers<CR>", { desc = "Close Other Buffers" })
 
 -- Window navigation with Ctrl + arrow keys
 map("n", "<C-h>", "<C-w>h", { noremap = true, silent = true, desc = "Navigate left window" })
@@ -30,12 +54,30 @@ map("n", "<C-k>", "<C-w>k", { noremap = true, silent = true, desc = "Navigate up
 map("n", "<C-l>", "<C-w>l", { noremap = true, silent = true, desc = "Navigate right window" })
 
 -- LSP key mappings
--- Code navigation
-map("n", "gd", "<cmd>lua vim.lsp.buf.definition()<CR>", { desc = "Goto Definition" })
-map("n", "gD", "<cmd>lua vim.lsp.buf.declaration()<CR>", { desc = "Goto Declaration" })
-map("n", "gt", "<cmd>lua vim.lsp.buf.type_definition()<CR>", { desc = "Goto Type Definition" })
-map("n", "gi", "<cmd>lua vim.lsp.buf.implementation()<CR>", { desc = "Goto Implementation" })
-map("n", "gr", "<cmd>lua vim.lsp.buf.references()<CR>", { desc = "Find References" })
+-- 清理 Neovim 0.11+ 默认的 gr* 映射，避免与自定义 gr 查找引用产生 300ms 前缀等待
+for _, lhs in ipairs({ "grn", "gra", "grr", "gri", "grt", "grx" }) do
+  pcall(vim.keymap.del, "n", lhs)
+end
+pcall(vim.keymap.del, "x", "gra")
+pcall(vim.keymap.del, "v", "gra")
+
+local function lsp_telescope_or_buf(picker, fallback)
+  return function()
+    local ok, builtin = pcall(require, "telescope.builtin")
+    if ok and type(builtin[picker]) == "function" then
+      builtin[picker]()
+    else
+      fallback()
+    end
+  end
+end
+
+-- Code navigation（单结果直跳，多结果使用 Telescope 预览列表）
+map("n", "gd", lsp_telescope_or_buf("lsp_definitions", vim.lsp.buf.definition), { desc = "Goto Definition" })
+map("n", "gD", function() vim.lsp.buf.declaration() end, { desc = "Goto Declaration" })
+map("n", "gt", lsp_telescope_or_buf("lsp_type_definitions", vim.lsp.buf.type_definition), { desc = "Goto Type Definition" })
+map("n", "gi", lsp_telescope_or_buf("lsp_implementations", vim.lsp.buf.implementation), { desc = "Goto Implementation" })
+map("n", "gr", lsp_telescope_or_buf("lsp_references", vim.lsp.buf.references), { desc = "Find References" })
 
 -- Code hints and information
 map("n", "K", function() vim.lsp.buf.hover() end, { desc = "Hover Documentation" })
@@ -47,9 +89,14 @@ map("n", "<leader>cs", function() vim.lsp.buf.signature_help() end, { desc = "LS
 map("n", "<leader>ca", function() vim.lsp.buf.code_action() end, { desc = "Code Action" })
 map("n", "<leader>rn", function() vim.lsp.buf.rename() end, { desc = "Rename Symbol" })
 map("n", "<leader>cf", function() vim.lsp.buf.format({ async = true }) end, { desc = "Format Code" })
-map("n", "<leader>ai", function()
+map("n", "<leader>co", function()
   vim.lsp.buf.code_action({ context = { only = { "source.organizeImports" } }, apply = true })
 end, { desc = "Organize Imports" })
+map("n", "<leader>uh", function()
+  local enabled = vim.lsp.inlay_hint.is_enabled({ bufnr = 0 })
+  vim.lsp.inlay_hint.enable(not enabled, { bufnr = 0 })
+  vim.notify("LSP Inlay Hints: " .. (not enabled and "ON" or "OFF"), vim.log.levels.INFO, { title = "LSP", timeout = 2000 })
+end, { desc = "Toggle LSP Inlay Hints" })
 
 -- Diagnostic errors（使用 Neovim 0.12 新 API，避免与 DAP 的 <leader>dl/<leader>df 冲突）
 map("n", "[d", function() vim.diagnostic.jump({ count = -1, float = true }) end, { desc = "Previous Diagnostic" })
@@ -69,13 +116,13 @@ map("n", "<leader>Rl", function() require("config.project_tasks").show_log() end
 -- AI coding assistant
 map("n", "<leader>a", "<cmd>CodeCompanionChat<CR>", { desc = "Open Code Companion Chat" })
 
--- File manager
-map("n", "<leader>r", function()
+-- File manager（改绑至 <leader>rf，避免与 <leader>rc / <leader>rn 前缀重叠）
+map("n", "<leader>rf", function()
   require("ranger-nvim").open(true)
 end, {
   noremap = true,
   silent = true,
-  desc = "Open file manager (Ranger)",
+  desc = "Open File Manager (Ranger)",
 })
 
 -- CompetiTest
@@ -166,11 +213,16 @@ map('n', '<leader>fG', '<cmd>Telescope live_grep grep_open_files=true<cr>', { de
 map('n', '<leader>fb', '<cmd>Telescope buffers<cr>', { desc = '搜索缓冲区' })
 map('n', '<leader>fB', '<cmd>Telescope buffers show_all_buffers=true<cr>', { desc = '搜索所有缓冲区' })
 
--- 特定场景搜索
+-- 特定场景搜索（含 LSP 符号、光标词、最近文件与恢复上次检索）
 map('n', '<leader>fh', '<cmd>Telescope help_tags<cr>', { desc = '搜索帮助文档' })
 map('n', '<leader>fm', '<cmd>Telescope marks<cr>', { desc = '搜索标记' })
 map('n', '<leader>fd', '<cmd>Telescope diagnostics<cr>', { desc = '搜索诊断信息' })
 map('n', '<leader>fc', '<cmd>Telescope commands<cr>', { desc = '搜索命令' })
+map('n', '<leader>fs', '<cmd>Telescope lsp_document_symbols<cr>', { desc = '当前文件符号（函数/类型）' })
+map('n', '<leader>fS', '<cmd>Telescope lsp_dynamic_workspace_symbols<cr>', { desc = '工作区全局符号' })
+map('n', '<leader>fw', '<cmd>Telescope grep_string<cr>', { desc = '搜索光标下词' })
+map('n', '<leader>fr', '<cmd>Telescope oldfiles<cr>', { desc = '最近打开的文件' })
+map('n', '<leader>fR', '<cmd>Telescope resume<cr>', { desc = '恢复上次 Telescope 搜索' })
 -- internal terminal（同时兼容 Kitty / tmux 发送的 <C-/> 与 <C-_>，不占用原生 <C-t>）
 map("n", "<C-/>", "<cmd>ToggleTerm<CR>", { desc = "Toggle Terminal" })
 map("n", "<C-_>", "<cmd>ToggleTerm<CR>", { desc = "Toggle Terminal" })
@@ -185,12 +237,8 @@ map("n", "<M-Left>", "<C-w><", { noremap = true, silent = true, desc = "Decrease
 map('n', '<leader>cl', '<cmd>ClaudeCode<CR>', { desc = 'Toggle Claude Code' })
 
 
---go
-map('n', '<leader>gi', '<cmd>GoImports<CR>', { desc = 'Import go package' })
-map('n', '<leader>gmt', '<cmd>GoModTidy<CR>', { desc = 'Tidy go.mod' })
---markdown
-map('n', '<leader>mk', '<cmd>MarkdownPreview<CR>', { desc = 'preview markdown in browser' })
-map('n', '<leader>mks', '<cmd>MarkdownPreviewStop<CR>', { desc = 'stop preview markdown' })
+-- Markdown 浏览器预览（单键开关，消除 <leader>mk / <leader>mks 前缀重叠）
+map('n', '<leader>mk', '<cmd>MarkdownPreviewToggle<CR>', { desc = 'Markdown: Toggle Browser Preview' })
 
 -- 快捷键速查清单浮窗（:Keymaps 或 <Space>?）
 local keymaps_win = nil

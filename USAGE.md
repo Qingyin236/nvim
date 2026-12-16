@@ -122,18 +122,24 @@ nvim
 - LuaSnip 片段展开后，用 `<Tab>` / `<S-Tab>` 在占位符之间前后跳转（自定义片段位于 `lua/snippets/`）。
 - 普通模式 `<C-n>` 启动多光标（`vim-visual-multi`），插入模式 `<C-n>` 选择下一个补全项，互不冲突。
 
-### 4.2 代码导航与格式化
-- `gd` / `gD` / `gt` / `gi` / `gr`：定义 / 声明 / 类型定义 / 实现 / 引用。
+### 4.2 代码导航、极速跳转与格式化
+- `gd` / `gD` / `gt` / `gi` / `gr`：定义 / 声明 / 类型定义 / 实现 / 引用（多结果自动用 Telescope 带预览展示，已消除 `gr` 前缀延迟）。
+- `s` / `gs`：Flash 屏幕内极速跳转 / Treesitter 语法节点选择（不干扰 `vim-surround` 的可视模式 `S`）。
 - `<C-t>`：Neovim 原生标签栈返回（跳转定义后可 `<C-t>` 返回）。
-- `:LspClangdSwitchSourceHeader`：在 C/C++ 源文件与头文件之间快速切换。
-- `<Space>cf`：手动格式化当前文件（JS/TS 中 ESLint 在保存前自动执行 `:LspEslintFixAll`，`ts_ls` 已禁用格式化避免冲突）。
+- `<Space>ch`（或 `:LspClangdSwitchSourceHeader`）：在 C/C++ 源文件与头文件之间一键切换；`<Space>uh` 开关 LSP 内联参数/类型提示（Inlay Hints）。
+- `<Space>cf`：手动格式化当前文件，`<Space>co` 整理导入（JS/TS 中 ESLint 在保存前自动执行 `:LspEslintFixAll`，`ts_ls` 已禁用格式化避免冲突）。
 
-### 4.3 内置终端、文件管理、Git 与 AI
-- **底部终端（ToggleTerm）**：普通模式和 ToggleTerm 终端模式均按 `<C-/>`（兼容 Kitty + tmux 的 `<C-_>`）开关；终端内按 `<Esc>` 退出终端模式回到普通模式（仅作用于 ToggleTerm，不干扰 LazyGit / Ranger / Claude Code），随后可用 `<C-h/j/k/l>` 切分屏或 `:q` 关闭。
-- **文件管理**：`<Space>e` 开关左侧 `nvim-tree`（树内 `a` 新建文件或以 `/` 结尾新建目录、`r` 重命名、`d` 删除、`v`/`s` 分屏打开）；`<Space>r` 打开 Ranger；`<Space>ff` / `<Space>fg` 进行 Telescope 搜索。
-- **Git**：`<Space>lg` 浮窗启动 LazyGit，或使用 `<C-/>` 终端直接执行 `git` 命令。
+### 4.3 浮动终端、文件管理、Git、Markdown 与 OpenCode
+- **居中圆角浮窗终端（后台保活，不挤压代码视野）**：
+  - **OpenCode 浮窗**：`Alt+o` / `<Space>ot` 秒开/隐藏并自动附着当前目录目标会话；配合 `<Space>oa`（光标/选区）、`<Space>ob`（整文件）、`<Space>od`（`clangd` 诊断）、`<Space>os`（功能菜单）向 OpenCode 提问，隐藏状态下回复完成自动弹通知。
+  - **通用命令浮窗**：`Alt+t` / `<Space>tf` / `:FloatTerm` 秒开/隐藏默认 shell 浮窗，支持运行编译/服务/TUI 并后台保活。
+  - **浮窗内通用操作**：`Alt+d` 一键隐藏回代码区（后台持续运行），`Alt+x` 彻底退出该浮窗进程；`Alt+o` ↔ `Alt+t` 可直接互切且自动隐藏另一方。
+- **底部横屏终端（ToggleTerm）**：普通模式和 ToggleTerm 终端模式均按 `<C-/>`（兼容 Kitty + tmux 的 `<C-_>`）开关；终端内按 `<Esc>` 退出终端模式回到普通模式（不影响浮窗 / LazyGit / Ranger / OpenCode）。
+- **文件与缓冲区管理**：`<Space>e` 开关左侧 `nvim-tree`；`<Space>rf` 打开 Ranger；`H`/`L` 切 Buffer、`<Space>qd` 安全关闭当前 Buffer（保留文件树布局）、`<Space>qo` 关闭其他 Buffer；`<Space>ff`/`fg`/`fs`/`fw`/`fr` 进行 Telescope 检索（已过滤 `build/` 等构建产物）。
+- **Git**：`gitsigns.nvim` 提供行内增删改标记、`[h`/`]h` 跳改动块、`<Space>gp` 预览 Diff、`<Space>gs`/`gr` 暂存/撤销、`<Space>gb`/`gB` 查看 Blame；`<Space>lg` 浮窗启动 LazyGit。
+- **Obsidian 风格 Markdown**：打开 `.md` 自动启用 `render-markdown.nvim`（Obsidian Live Preview、Callout、双链、7 种复选框、`==高亮==`、YAML 属性与圆角表格），按 `<Space>mr` 切换源码/渲染，`<Space>mk` 开关浏览器预览。
 - **调试（DAP）**：`<Space>b` 设断点、`<F5>` 启动/继续调试、`<F10>/<F11>/<F12>` 单步、`<Space>du` 开关调试面板（C/C++/Rust 使用 `codelldb`）。
-- **AI 助手**：`<Space>a` 打开 CodeCompanion 聊天（API Key 均通过环境变量配置，如 `DEEPSEEK_API_ALIYUN`、`DEEPSEEK_API_KEY`）；`<Space>cl` / `<C-,>` 开关 Claude Code 侧栏；插入模式 Supermaven 行内补全。
+- **其他 AI 与效率工具**：`<Space>a` 打开 CodeCompanion 聊天；`<Space>cl` / `<C-,>` 开关 Claude Code 侧栏；插入模式 Supermaven 行内补全；`<Space>tw` 翻译光标词/选区。
 
 ---
 
